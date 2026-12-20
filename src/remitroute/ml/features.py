@@ -110,3 +110,44 @@ def build_features(hops: pd.DataFrame) -> pd.DataFrame:
 
 def feature_names(X: pd.DataFrame) -> list[str]:
     return list(X.columns)
+
+
+class HealthTracker:
+    """Live operator health at query time, from a log of finished hops.
+
+    Same definitions as the training features: counts, failure rate and mean log
+    slowness over the last 1 h and 24 h, using only hops that ended before `t`.
+    """
+
+    def __init__(self, hops: pd.DataFrame | None = None):
+        self._ops: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+        if hops is None or hops.empty:
+            return
+        h = hops[~hops.kind.isin(["debit", "credit"])]
+        ratio = np.log((h.latency_min + 0.01) / (h.planned_p50_min + 0.01)).to_numpy()
+        ends_all = _ns(h["end"])
+        fails_all = (~h.success.to_numpy()).astype(float)
+        for op, idx in h.groupby("operator").indices.items():
+            order = np.argsort(ends_all[idx], kind="stable")
+            ends = ends_all[idx][order]
+            self._ops[op] = (ends,
+                             np.concatenate([[0], np.arange(1, len(ends) + 1)]),
+                             np.concatenate([[0], np.cumsum(fails_all[idx][order])]),
+                             np.concatenate([[0], np.cumsum(ratio[idx][order])]))
+
+    def features(self, operator: str, t: pd.Timestamp) -> dict[str, float]:
+        out = {}
+        data = self._ops.get(operator)
+        t_ns = pd.Timestamp(t).tz_convert("UTC").tz_localize(None).value
+        for name, w in WINDOWS.items():
+            if data is None:
+                out.update({f"op_n_{name}": 0.0, f"op_fail_rate_{name}": np.nan, f"op_slow_ratio_{name}": np.nan})
+                continue
+            ends, c_n, c_f, c_r = data
+            hi = np.searchsorted(ends, t_ns, side="left")
+            lo = np.searchsorted(ends, t_ns - int(w.total_seconds() * 1e9), side="right")
+            n = c_n[hi] - c_n[lo]
+            out[f"op_n_{name}"] = float(n)
+            out[f"op_fail_rate_{name}"] = (c_f[hi] - c_f[lo]) / n if n else np.nan
+            out[f"op_slow_ratio_{name}"] = (c_r[hi] - c_r[lo]) / n if n else np.nan
+        return out

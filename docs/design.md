@@ -50,6 +50,12 @@ on MTOs, lognormal hop latency. Demand follows weighted corridors with a diurnal
 The logging policy is epsilon-greedy over the customer's Pareto set and logs propensities
 for off-policy evaluation.
 
+## Risk-aware routing (src/remitroute/risk.py)
+Candidates = Pareto sets under static priors, learned P50 and learned P90. Each candidate's
+hops are forecast at their planned start (LightGBM q50 + conformal q90 -> lognormal), then
+400-500 whole-path samples are drawn through schedules and failures. Pick the cheapest
+route with P(delivered by deadline) >= confidence, else the most reliable.
+
 ## Compliance (hard constraints, applied before search)
 Per-country outbound caps (India LRS USD 250k, a Nigeria FX cap), KYC tiers (stablecoin
 and larger MTO amounts need full KYC), blocked corridors, blocked rails.

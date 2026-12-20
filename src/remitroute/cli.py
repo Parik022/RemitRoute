@@ -53,6 +53,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--kyc", type=int, default=1, choices=(1, 2), help="1 basic, 2 full KYC")
     p.add_argument("--lam", type=float, default=2.0, help="how many USD one hour of speed is worth")
     p.add_argument("--all", action="store_true", help="print every Pareto route with hop tracking")
+    p.add_argument("--deadline", type=float, default=None,
+                   help="hours: pick the cheapest route arriving in time with --confidence probability "
+                        "(needs trained models, see README)")
+    p.add_argument("--confidence", type=float, default=0.9)
     a = p.parse_args(argv)
 
     depart = datetime.fromisoformat(a.at) if a.at else datetime.now(timezone.utc)
@@ -69,6 +73,9 @@ def main(argv: list[str] | None = None) -> None:
     if not routes:
         print("No feasible route (compliance or limits).")
         return
+    if a.deadline is not None:
+        _deadline(g, a, depart)
+        return
     for name, obj in (("FASTEST", "fastest"), ("CHEAPEST", "cheapest"), (f"BEST AT ${a.lam:g}/HOUR", "balanced")):
         print(name)
         print(describe(pick(routes, obj, a.lam), a.origin, a.destination))
@@ -77,6 +84,26 @@ def main(argv: list[str] | None = None) -> None:
         print("ALL PARETO ROUTES (fastest first)")
         for r in routes:
             print(describe(r, a.origin, a.destination, track=False))
+
+
+def _deadline(g, a, depart) -> None:
+    from datetime import timedelta
+
+    from .ml.predictor import HopPredictor
+    from .risk import route_with_deadline
+
+    deadline = depart + timedelta(hours=a.deadline)
+    best, profiles = route_with_deadline(g, a.origin, a.destination, a.amount, depart, deadline,
+                                         HopPredictor(), Compliance(kyc_tier=a.kyc), a.confidence)
+    print(f"Deadline: {a.deadline:g} h, confidence {a.confidence:.0%}. Monte Carlo over learned hop delays:\n")
+    for p in sorted(profiles, key=lambda p: p.route.cost_usd):
+        mark = "->" if p is best else "  "
+        p90 = _fmt_td(p.arrival_p90 - depart) if p.arrival_p90 else "n/a"
+        print(f"{mark} ${p.route.cost_usd:>8,.2f}  on time {p.p_on_time:6.1%}  P90 {p90:>11}  "
+              f"plan says {_fmt_td(p.route.duration):>11}  {' > '.join(p.route.rails)}")
+    print()
+    print("PICK")
+    print(describe(best.route, a.origin, a.destination))
 
 
 if __name__ == "__main__":
