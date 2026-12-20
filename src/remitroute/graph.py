@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from .calibration import MTO_SEGMENT, Price, default_costs
 from .schedule import Schedule
 from .world import (COUNTRIES, MTOS, STABLECOIN, SWIFT, USD_PER_UNIT, Compliance, Country)
 
@@ -173,7 +174,14 @@ def _domestic_edges(c: Country, src: str, dst: str, provider: str) -> list[Edge]
     ]
 
 
-def build_world_graph() -> Graph:
+_UNSET = object()
+
+
+def build_world_graph(costs: "dict[tuple[str, str, str], Price] | None | object" = _UNSET) -> Graph:
+    """Build the simulated world. `costs` defaults to the RPW calibration when present;
+    pass None for the hand-set placeholder prices in world.py."""
+    if costs is _UNSET:
+        costs = default_costs()
     g = Graph()
 
     # Two banks per country; BANK1 is the internationally connected one.
@@ -195,11 +203,17 @@ def build_world_graph() -> Graph:
     # Two non-hub countries need a correspondent in a hub: BANK1:X -> CORR:H -> BANK1:Y,
     # paying the sending-bank fee, an intermediary fee, and an FX spread on each conversion.
     # Wires start within the sender's hours and are credited within the receiver's hours.
-    def wire(src: str, dst: str, c: Country, d_ccy: str, fee: float, credit: Country, who: str) -> Edge:
+    def wire(src: str, dst: str, c: Country, d_ccy: str, fee: float, credit: Country, who: str,
+             first_leg: bool = True) -> Edge:
         src_ccy = g.nodes[src].currency
+        pct, margin = 0.0, SWIFT.fx_margin
+        price = costs.get((c.code, credit.code, "bank")) if (costs and first_leg) else None
+        if price is not None:
+            # RPW bank quote for the corridor, plus a lifting fee for the correspondent chain
+            fee, pct, margin = price.fixed_fee_usd + 10.0, price.pct_fee, price.fx_margin
         return Edge(src, dst, "SWIFT", who, _business_schedule(c, 9, c.swift_cutoff_hour),
-                    SWIFT.p50_min, SWIFT.p90_min, fixed_fee_usd=fee,
-                    fx_margin=SWIFT.fx_margin if src_ccy != d_ccy else 0.0,
+                    SWIFT.p50_min, SWIFT.p90_min, fixed_fee_usd=fee, pct_fee=pct,
+                    fx_margin=margin if src_ccy != d_ccy else 0.0,
                     success_prob=0.985, max_amount_usd=SWIFT.max_amount_usd,
                     arrival_schedule=_business_schedule(credit, 9, 17))
 
@@ -218,7 +232,8 @@ def build_world_graph() -> Graph:
                                 SWIFT.send_fee_usd, d, f"{c.code} Bank 1"))
             if c.hub and not d.hub:
                 g.add_edge(wire(f"CORR:{c.code}", _bank_id(d.code, 1), c, d.currency,
-                                SWIFT.intermediary_fee_usd, d, f"{c.code} correspondent"))
+                                SWIFT.intermediary_fee_usd, d, f"{c.code} correspondent",
+                                first_leg=False))
 
     # Money-transfer operators: pay-in at a local pool, book transfer to a pool in the
     # destination currency (FX at the MTO margin), payout over the local instant rail.
@@ -247,10 +262,14 @@ def build_world_graph() -> Graph:
                 if a == b:
                     continue
                 ca = COUNTRIES[a]
+                fee, pct, margin = m.fixed_fee_usd, 0.0, m.fx_margin
+                price = costs.get((a, b, MTO_SEGMENT[m.name])) if costs else None
+                if price is not None:
+                    fee, pct, margin = price.fixed_fee_usd, price.pct_fee, price.fx_margin
                 g.add_edge(Edge(f"{m.name}:{a}", f"{m.name}:{b}", f"{m.name} book transfer", m.name,
                                 _instant_schedule(ca), m.p50_min, m.p90_min,
-                                fixed_fee_usd=m.fixed_fee_usd,
-                                fx_margin=m.fx_margin if ca.currency != COUNTRIES[b].currency else 0.0,
+                                fixed_fee_usd=fee, pct_fee=pct,
+                                fx_margin=margin if ca.currency != COUNTRIES[b].currency else 0.0,
                                 success_prob=0.99, max_amount_usd=m.max_amount_usd,
                                 min_kyc_tier=m.min_kyc_tier))
 

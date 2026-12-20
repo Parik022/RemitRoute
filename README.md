@@ -17,7 +17,7 @@ bandit, FastAPI, map front end.
 
 ## Simulated year (seed 0)
 `remitroute-sim --days 365 --per-day 400` (about 3 minutes) writes `data/sim/transfers.parquet`
-and `data/sim/hops.parquet`: 146,428 transfers, 696,822 hop logs, 570 hidden outages.
+and `data/sim/hops.parquet`: 145,964 transfers, 690,880 hop logs, 570 hidden outages.
 The static planner's promise is late by more than an hour on 24% of delivered transfers,
 and hops during an outage succeed 40% of the time vs 99.6% normally. Those gaps are what
 the ML models and the bandit have to close. Columns named `hidden_*` hold the simulator's
@@ -32,7 +32,9 @@ pytest -q
 remitroute --from KE --to PH --amount 50000 --all
 ```
 
-Data note: real inputs are public holidays, rail hours and cut-offs, and daily FX from the
-US Federal Reserve H.10 release (AUD BRL CAD EUR GBP INR JPY MXN SGD ZAR) plus the AED peg.
+Data note: real inputs are corridor fees and FX margins from the World Bank Remittance
+Prices Worldwide data (last four quarters to 2025 Q3; 34 of our corridors priced directly,
+the rest from the sending country's quotes; see `scripts/build_rpw_calibration.py`), public
+holidays, rail hours and cut-offs, and daily FX from the US Federal Reserve H.10 release (AUD BRL CAD EUR GBP INR JPY MXN SGD ZAR) plus the AED peg.
 NGN, KES and PHP rates, hop delays, failures and outages are simulated. MTO names are
 fictional.

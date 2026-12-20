@@ -57,7 +57,9 @@ and larger MTO amounts need full KYC), blocked corridors, blocked rails.
 ## Data plan
 * Real: public holidays (`holidays` package), rail hours and cut-offs, weekends, daily FX
   from Fed H.10 (10 currencies, vendored in data/fx) and the AED peg.
-* To wire in next: World Bank RPW for corridor fee and FX-margin bands.
+* Real: World Bank RPW corridor prices (data/rpw/corridor_costs.csv). Per corridor: bank
+  median (SWIFT first leg) and MTO quotes at the 25th/50th/75th cost percentiles (MTO-Alpha,
+  Beta, Gamma). Fee = fixed + pct x amount solved from the USD 200 and 500 quotes.
 * Simulated (and said so): hop-level delays, failures, outages, congestion near cut-offs,
   drift in success rates. The router never sees the hidden state.
 
