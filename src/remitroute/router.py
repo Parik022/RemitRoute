@@ -151,7 +151,8 @@ def _to_route(g: Graph, lab: _Label, amount: float, depart: datetime,
 
 
 def find_routes(g: Graph, origin: str, destination: str, amount: float, depart: datetime,
-                rules: Compliance | None = None, latency: LatencyFn | None = None) -> list[Route]:
+                rules: Compliance | None = None, latency: LatencyFn | None = None,
+                full_graph: bool = False) -> list[Route]:
     """All Pareto-optimal routes from a sender in `origin` to a receiver in `destination`.
 
     `amount` is in the origin currency. Routes come back fastest first (and therefore
@@ -160,7 +161,8 @@ def find_routes(g: Graph, origin: str, destination: str, amount: float, depart: 
     rules = rules or Compliance()
     src, dst = sender_id(origin), receiver_id(destination)
     send_usd = g.to_usd(amount, g.nodes[src].currency)
-    fg = g.filtered(send_usd, origin, destination, rules)
+    keep = None if full_graph else g.corridor_nodes(origin, destination)
+    fg = g.filtered(send_usd, origin, destination, rules, keep)
     labels = pareto_labels(fg, src, dst, amount, depart, latency)
     routes = [_to_route(fg, lab, amount, depart, latency) for lab in labels]
     routes.sort(key=lambda r: (r.arrive, r.cost_usd))

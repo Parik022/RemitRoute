@@ -96,15 +96,41 @@ class Graph:
             arrive = edge.arrival_schedule.next_start(arrive)
         return HopResult(start, arrive, net, fee, rate)
 
-    def filtered(self, send_amount_usd: float, origin: str, destination: str, rules: Compliance) -> "Graph":
+    def with_rates(self, usd_per_unit: dict[str, float]) -> "Graph":
+        """Same topology, different FX fixings (shares nodes and edges)."""
+        return Graph(nodes=self.nodes, out=self.out, usd_per_unit=usd_per_unit)
+
+    def corridor_nodes(self, origin: str, destination: str) -> set[str]:
+        """Nodes a transfer between two countries may legally pass through.
+
+        Third countries appear only as SWIFT correspondents (hub banks) and through the
+        global USDC node. Local accounts and MTO pools in a third country are excluded:
+        the sender has no account there, so a route like "MTO-Beta pays out to an Indian
+        bank, which then pays MTO-Gamma" is not available to them (the unrestricted
+        search does find such chains, and they can be faster). This also cuts the search
+        to about a fifth of the graph.
+        """
+        keep = set()
+        for n in self.nodes.values():
+            if n.country in (origin, destination) or n.kind == "stablecoin" or n.id.startswith("CORR:"):
+                keep.add(n.id)
+            elif n.kind == "bank" and n.id.startswith("BANK1:") and COUNTRIES[n.country].hub:
+                keep.add(n.id)
+        return keep
+
+    def filtered(self, send_amount_usd: float, origin: str, destination: str, rules: Compliance,
+                 keep: set[str] | None = None) -> "Graph":
         """Copy of the graph without edges that break hard constraints for this transfer."""
-        g = Graph(nodes=dict(self.nodes), out={n: [] for n in self.nodes}, usd_per_unit=self.usd_per_unit)
+        nodes = self.nodes if keep is None else {k: v for k, v in self.nodes.items() if k in keep}
+        g = Graph(nodes=nodes, out={n: [] for n in nodes}, usd_per_unit=self.usd_per_unit)
         if (origin, destination) in rules.blocked_corridors:
             return g
         cap = COUNTRIES[origin].outbound_cap_usd if origin in COUNTRIES else None
         if cap is not None and send_amount_usd > cap and origin != destination:
             return g
         for e in self.edges:
+            if keep is not None and (e.src not in keep or e.dst not in keep):
+                continue
             if e.max_amount_usd < send_amount_usd or e.min_kyc_tier > rules.kyc_tier:
                 continue
             if e.kind in rules.blocked_edge_kinds:
