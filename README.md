@@ -66,6 +66,13 @@ The chance-constrained router is as punctual as always paying for the fastest ro
 14% lower cost, and 9 points more punctual than deadline routing on averages. Some 1-hour
 deadlines are infeasible for every policy, which is why no policy reaches 90% overall.
 
+## Web demo
+`web/` is a static page over precomputed engine output (all 240 corridors x 3 amounts x 2
+departure times; `python scripts/build_web_data.py` rebuilds `web/data/`). Serve it with
+`python -m http.server -d web` and open http://localhost:8000. It shows the Pareto routes on
+a world map, Monte Carlo on-time curves against a deadline slider, and a hop-by-hop live
+tracker. A FastAPI backend for live queries comes next.
+
 ## Run
 ```
 python -m venv .venv && . .venv/bin/activate
