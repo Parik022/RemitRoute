@@ -12,17 +12,30 @@ CHEAPEST  ACH pay-in -> MTO-Alpha book transfer -> Zengin payout        4.5 h,  
 
 Status: week 1. Done: graph, calendars, exact Pareto router (1.7 ms p50 per query),
 compliance filters, real daily FX history, and a transfer simulator with hidden dynamics.
-Next: LightGBM quantile ETAs with conformal calibration, Monte Carlo deadline routing,
-bandit, FastAPI, map front end.
+Week 2 started: LightGBM hop P50/P90 and failure models with conformal calibration.
+Next: Monte Carlo deadline routing on the learned delays, bandit, FastAPI, map front end.
 
 ## Simulated year (seed 0)
 `remitroute-sim --days 365 --per-day 400` (about 3 minutes) writes `data/sim/transfers.parquet`
-and `data/sim/hops.parquet`: 145,964 transfers, 690,880 hop logs, 570 hidden outages.
-The static planner's promise is late by more than an hour on 24% of delivered transfers,
-and hops during an outage succeed 40% of the time vs 99.6% normally. Those gaps are what
+and `data/sim/hops.parquet`: 145,964 transfers, 690,433 hop logs, 570 hidden outages.
+The static planner's promise is late by more than an hour on 26% of delivered transfers,
+and hops during an outage succeed 41% of the time vs 99.5% normally. Those gaps are what
 the ML models and the bandit have to close. Columns named `hidden_*` hold the simulator's
 secret state and are for analysis only, never features.
 See [docs/design.md](docs/design.md).
+
+## Hop delivery-time models (week 2)
+`python -m remitroute.ml.train_eta` (about 25 s) trains on 8 months of hops, calibrates on
+2, tests on the last 2. Full numbers: [reports/eta_report.md](reports/eta_report.md).
+
+| P90 promise | overall coverage | lanes off target by >5 pts | coverage during outages |
+|---|---|---|---|
+| static SLA priors | 87.6% | 40% of 94 lanes | 44.6% |
+| LightGBM + conformal | 90.1% | 2% | 64.2% |
+
+The failure classifier lifts AUC from 0.61 (static priors) to 0.77, mostly from live
+operator-health features (failure rate and slowness over the last hour, from finished
+hops only).
 
 ## Run
 ```
