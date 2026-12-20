@@ -40,17 +40,24 @@ every hop is FIFO in time and non-decreasing in amount, and caps are checked on 
 amount before the search. Output: the full Pareto set, then `pick()` chooses fastest,
 cheapest, balanced (cost + lambda x hours) or deadline.
 Verified against NetworkX (static graphs) and brute-force enumeration (time-dependent,
-multi-currency graphs). Current speed: p50 31 ms, p99 36 ms per query over all 240
-corridors, single-threaded Python.
+multi-currency graphs). Search runs on the corridor view (origin, destination, hub correspondents, USDC):
+p50 1.7 ms, p99 4.2 ms per query over all 240 corridors, single-threaded Python.
+
+## Simulator (src/remitroute/simulator.py)
+Hidden per-operator outages (Poisson starts, lognormal lengths), weekly drift in success
+rates, congestion near cut-offs and before holidays, weekend slowdowns and compliance holds
+on MTOs, lognormal hop latency. Demand follows weighted corridors with a diurnal pattern.
+The logging policy is epsilon-greedy over the customer's Pareto set and logs propensities
+for off-policy evaluation.
 
 ## Compliance (hard constraints, applied before search)
 Per-country outbound caps (India LRS USD 250k, a Nigeria FX cap), KYC tiers (stablecoin
 and larger MTO amounts need full KYC), blocked corridors, blocked rails.
 
 ## Data plan
-* Real: public holidays (`holidays` package), rail hours and cut-offs, weekends.
-* To wire in next: World Bank RPW for corridor fee and FX-margin bands, ECB reference
-  rates for daily FX history (replacing the static snapshot in `world.py`).
+* Real: public holidays (`holidays` package), rail hours and cut-offs, weekends, daily FX
+  from Fed H.10 (10 currencies, vendored in data/fx) and the AED peg.
+* To wire in next: World Bank RPW for corridor fee and FX-margin bands.
 * Simulated (and said so): hop-level delays, failures, outages, congestion near cut-offs,
   drift in success rates. The router never sees the hidden state.
 

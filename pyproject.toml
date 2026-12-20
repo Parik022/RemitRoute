@@ -3,13 +3,14 @@ name = "remitroute"
 version = "0.1.0"
 description = "ML-driven, route-agnostic cross-border payment router (cheapest / fastest / deadline-safe paths with hop-level tracking)"
 requires-python = ">=3.11"
-dependencies = ["holidays>=0.50", "tzdata"]
+dependencies = ["holidays>=0.50", "tzdata", "numpy>=1.26", "pandas>=2.1", "pyarrow>=14"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "networkx>=3.2"]
 
 [project.scripts]
 remitroute = "remitroute.cli:main"
+remitroute-sim = "remitroute.simulator:main"
 
 [build-system]
 requires = ["setuptools>=68"]

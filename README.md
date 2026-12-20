@@ -10,9 +10,18 @@ FASTEST   FedNow pay-in -> MTO-Beta book transfer -> Zengin payout       3 min, 
 CHEAPEST  ACH pay-in -> MTO-Alpha book transfer -> Zengin payout        4.5 h,   $11.39
 ```
 
-Status: week 1 (graph, calendars, exact Pareto router, compliance filters, tests).
-Next: transfer simulator with hidden outages, LightGBM quantile ETAs with conformal
-calibration, Monte Carlo deadline routing, bandit, FastAPI, map front end.
+Status: week 1. Done: graph, calendars, exact Pareto router (1.7 ms p50 per query),
+compliance filters, real daily FX history, and a transfer simulator with hidden dynamics.
+Next: LightGBM quantile ETAs with conformal calibration, Monte Carlo deadline routing,
+bandit, FastAPI, map front end.
+
+## Simulated year (seed 0)
+`remitroute-sim --days 365 --per-day 400` (about 3 minutes) writes `data/sim/transfers.parquet`
+and `data/sim/hops.parquet`: 146,428 transfers, 696,822 hop logs, 570 hidden outages.
+The static planner's promise is late by more than an hour on 24% of delivered transfers,
+and hops during an outage succeed 40% of the time vs 99.6% normally. Those gaps are what
+the ML models and the bandit have to close. Columns named `hidden_*` hold the simulator's
+secret state and are for analysis only, never features.
 See [docs/design.md](docs/design.md).
 
 ## Run
@@ -23,5 +32,7 @@ pytest -q
 remitroute --from KE --to PH --amount 50000 --all
 ```
 
-Data note: holidays, rail hours and cut-offs are real; hop delays and failures are
-simulated. MTO names are fictional.
+Data note: real inputs are public holidays, rail hours and cut-offs, and daily FX from the
+US Federal Reserve H.10 release (AUD BRL CAD EUR GBP INR JPY MXN SGD ZAR) plus the AED peg.
+NGN, KES and PHP rates, hop delays, failures and outages are simulated. MTO names are
+fictional.
