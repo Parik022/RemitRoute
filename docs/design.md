@@ -1,0 +1,62 @@
+# RemitRoute design (v0.1, 20 Dec 2026)
+
+## Problem
+Given a sender in country A, a receiver in country B (or the same country), an amount and a
+departure time, return the set of routes that are best on **cost** and **arrival time**,
+track every hop, and (from week 2) promise a delivery time with a calibrated P90.
+
+## Graph schema
+**Nodes** are accounts that hold money in one currency.
+
+| kind | id pattern | example |
+|---|---|---|
+| sender / receiver | `SENDER:US`, `RECEIVER:JP` | the father, the child |
+| bank | `BANK1:US` (internationally connected), `BANK2:JP` (local) | |
+| correspondent | `CORR:SG` (hub countries only) | intermediary for non-hub pairs |
+| MTO pool | `MTO-Alpha:US` | prefunded pool of a money-transfer operator |
+| stablecoin | `USDC` | one global on-chain node |
+
+**Edges** are hops. Attributes:
+
+| attribute | meaning |
+|---|---|
+| `kind`, `provider` | rail or product (FedNow, SWIFT, MTO book transfer, USDC on-ramp) |
+| `schedule` | when the hop can start: 24x7, or business days between open and cut-off in local time, with real public holidays and each country's weekend |
+| `arrival_schedule` | optional: when the receiving side credits (wires landing at night wait for the morning) |
+| `p50_min`, `p90_min` | latency; replaced by LightGBM quantile predictions in week 2 |
+| `fixed_fee_usd`, `pct_fee` | fees taken from the amount on the hop |
+| `fx_margin` | spread vs mid-market on cross-currency hops |
+| `success_prob` | prior; replaced by a classifier plus a sliding-window bandit |
+| `max_amount_usd`, `min_kyc_tier` | hard limits |
+
+The world today: 16 countries on 5 continents, 109 nodes, 964 edges. Rails: FedNow, ACH,
+Interac, SPEI, Pix, Faster Payments, Bacs, SEPA Instant / SCT, NIP, PesaLink, Aani, UAEFTS,
+UPI, NEFT, InstaPay, PESONet, FAST, GIRO, Zengin, NPP, BECS, PayShap. SWIFT with six hubs
+(US, GB, DE, AE, SG, JP), three fictional MTOs, and USDC ramps.
+
+## Router
+Multi-criteria label setting (Martins). Label = (arrival, amount) at a node. Exact because
+every hop is FIFO in time and non-decreasing in amount, and caps are checked on the send
+amount before the search. Output: the full Pareto set, then `pick()` chooses fastest,
+cheapest, balanced (cost + lambda x hours) or deadline.
+Verified against NetworkX (static graphs) and brute-force enumeration (time-dependent,
+multi-currency graphs). Current speed: p50 31 ms, p99 36 ms per query over all 240
+corridors, single-threaded Python.
+
+## Compliance (hard constraints, applied before search)
+Per-country outbound caps (India LRS USD 250k, a Nigeria FX cap), KYC tiers (stablecoin
+and larger MTO amounts need full KYC), blocked corridors, blocked rails.
+
+## Data plan
+* Real: public holidays (`holidays` package), rail hours and cut-offs, weekends.
+* To wire in next: World Bank RPW for corridor fee and FX-margin bands, ECB reference
+  rates for daily FX history (replacing the static snapshot in `world.py`).
+* Simulated (and said so): hop-level delays, failures, outages, congestion near cut-offs,
+  drift in success rates. The router never sees the hidden state.
+
+## Metrics
+Cost in USD and % of send, arrival time, P90 coverage, deadline hit rate, failure rate,
+regret vs an oracle; five policies compared on the same held-out month.
+
+## Out of scope (future work)
+C++/Rust planner, Kafka, GNNs, reinforcement learning, LLM agents.
