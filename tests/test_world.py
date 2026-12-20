@@ -72,3 +72,30 @@ def test_large_amount_falls_back_to_swift(g):
 def test_money_is_conserved_or_lost_never_created(g):
     for r in find_routes(g, "GB", "KE", 1000, T0, Compliance(kyc_tier=2)):
         assert r.cost_usd > 0
+
+
+@pytest.mark.parametrize("amount_usd,kyc", [(300, 1), (5000, 2), (80_000, 2)])
+def test_corridor_view_only_drops_third_country_accounts(g, amount_usd, kyc):
+    rules = Compliance(kyc_tier=kyc)
+    for a in COUNTRIES:
+        for b in COUNTRIES:
+            fast = find_routes(g, a, b, usd(g, a, amount_usd), T0, rules)
+            full = find_routes(g, a, b, usd(g, a, amount_usd), T0, rules, full_graph=True)
+            keep = g.corridor_nodes(a, b)
+            legal = [r for r in full if all(h.edge.dst in keep for h in r.hops)]
+            key = lambda rs: [(r.arrive, round(r.received, 4)) for r in rs]
+            # every legal route of the full search is found, and nothing better is missed
+            assert key(legal) == [k for k in key(fast) if k in key(legal)], (a, b)
+            for r in fast:
+                assert not any(q.arrive <= r.arrive and q.received > r.received + 1e-6 for q in legal)
+
+
+def test_fx_history_is_real_and_dated():
+    from datetime import date
+    from remitroute.fx import FxHistory
+    fx = FxHistory()
+    assert fx.rate("AED", date(2025, 6, 2)) == pytest.approx(1 / 3.6725)
+    jpy_2024, jpy_2026 = fx.rate("JPY", date(2024, 1, 2)), fx.rate("JPY", date(2026, 12, 11))
+    assert 0.005 < jpy_2026 < 0.009 and jpy_2024 != jpy_2026
+    assert fx.rate("JPY", date(2025, 1, 4)) == fx.rate("JPY", date(2025, 1, 3))  # weekend -> last fixing
+    assert set(fx.rates_on(date(2025, 6, 2))) >= set(COUNTRIES[c].currency for c in COUNTRIES)
