@@ -1,0 +1,412 @@
+{
+ "rows": {
+  "train": 267769,
+  "calibration": 66695,
+  "test": 68353,
+  "test_outage_hops": 372
+ },
+ "p50": {
+  "static_prior": {
+   "mae_min": 122.17276798410805,
+   "median_abs_err_min": 0.9393347947284187,
+   "mae_in_outage_min": 463.1375938359116,
+   "pinball_log": 0.36703479443865455
+  },
+  "lightgbm_no_health": {
+   "mae_min": 119.7894966223229,
+   "median_abs_err_min": 1.0161479487520477,
+   "mae_in_outage_min": 461.38676511761173,
+   "pinball_log": 0.34963465459006454
+  },
+  "lightgbm": {
+   "mae_min": 119.81144699866026,
+   "median_abs_err_min": 1.015902342279194,
+   "mae_in_outage_min": 450.9424802935674,
+   "pinball_log": 0.34969170771499863
+  }
+ },
+ "p90": {
+  "static_prior": {
+   "coverage": 0.8759966643746434,
+   "coverage_in_outage": 0.44623655913978494,
+   "pinball": 0.19516478135381582,
+   "median_promise_min": 5.0
+  },
+  "lightgbm_no_health": {
+   "coverage": 0.8947668719734321,
+   "coverage_in_outage": 0.42473118279569894,
+   "pinball": 0.18426248047955499,
+   "median_promise_min": 6.775753380181408
+  },
+  "lightgbm_raw": {
+   "coverage": 0.8941670446066742,
+   "coverage_in_outage": 0.6209677419354839,
+   "pinball": 0.18353336108656632,
+   "median_promise_min": 6.702270717952848
+  },
+  "lightgbm_cqr_global": {
+   "coverage": 0.9014966424297397,
+   "coverage_in_outage": 0.6424731182795699,
+   "pinball": 0.1834479122890829,
+   "median_promise_min": 7.021695092243984
+  },
+  "lightgbm_cqr_mondrian": {
+   "coverage": 0.9024183283835384,
+   "coverage_in_outage": 0.6424731182795699,
+   "pinball": 0.1835384341278962,
+   "median_promise_min": 6.658788559704076
+  }
+ },
+ "failure": {
+  "static_prior": {
+   "auc": 0.6072869859818043,
+   "log_loss": 0.06573228010410227,
+   "brier": 0.011740976050795139,
+   "mean_pred_in_outage": 0.005387096774193553,
+   "actual_fail_in_outage": 0.6317204301075269
+  },
+  "lightgbm": {
+   "auc": 0.7678400760479513,
+   "log_loss": 0.05767985506954822,
+   "brier": 0.01117154391262169,
+   "mean_pred_in_outage": 0.1966872731528589,
+   "actual_fail_in_outage": 0.6317204301075269
+  }
+ },
+ "p90_lane_calibration": {
+  "static_prior": {
+   "lanes": 94,
+   "mean_abs_gap": 0.05376970865048257,
+   "share_lanes_off_by_5pts": 0.40425531914893614
+  },
+  "lightgbm_cqr_global": {
+   "lanes": 94,
+   "mean_abs_gap": 0.01471397220067272,
+   "share_lanes_off_by_5pts": 0.02127659574468085
+  },
+  "lightgbm_cqr_mondrian": {
+   "lanes": 94,
+   "mean_abs_gap": 0.015611874379000756,
+   "share_lanes_off_by_5pts": 0.02127659574468085
+  },
+  "lightgbm_no_health": {
+   "lanes": 94,
+   "mean_abs_gap": 0.015096494649928589,
+   "share_lanes_off_by_5pts": 0.0425531914893617
+  }
+ },
+ "p90_coverage_by_kind": {
+  "ACH pay-in": {
+   "n": 444,
+   "cqr_global": 0.8986486486486487,
+   "cqr_mondrian": 0.9121621621621622
+  },
+  "Aani pay-in": {
+   "n": 3084,
+   "cqr_global": 0.9036964980544747,
+   "cqr_mondrian": 0.892023346303502
+  },
+  "Aani payout": {
+   "n": 252,
+   "cqr_global": 0.8849206349206349,
+   "cqr_mondrian": 0.9047619047619048
+  },
+  "FAST pay-in": {
+   "n": 951,
+   "cqr_global": 0.8958990536277602,
+   "cqr_mondrian": 0.9085173501577287
+  },
+  "FAST payout": {
+   "n": 233,
+   "cqr_global": 0.8884120171673819,
+   "cqr_mondrian": 0.8841201716738197
+  },
+  "Faster Payments": {
+   "n": 305,
+   "cqr_global": 0.9114754098360656,
+   "cqr_mondrian": 0.9081967213114754
+  },
+  "Faster Payments pay-in": {
+   "n": 2188,
+   "cqr_global": 0.8839122486288848,
+   "cqr_mondrian": 0.8884826325411335
+  },
+  "Faster Payments payout": {
+   "n": 271,
+   "cqr_global": 0.9077490774907749,
+   "cqr_mondrian": 0.9077490774907749
+  },
+  "FedNow": {
+   "n": 319,
+   "cqr_global": 0.9028213166144201,
+   "cqr_mondrian": 0.8934169278996865
+  },
+  "FedNow pay-in": {
+   "n": 7172,
+   "cqr_global": 0.9096486335750139,
+   "cqr_mondrian": 0.9023982152816509
+  },
+  "FedNow payout": {
+   "n": 276,
+   "cqr_global": 0.9311594202898551,
+   "cqr_mondrian": 0.9420289855072463
+  },
+  "InstaPay": {
+   "n": 216,
+   "cqr_global": 0.9259259259259259,
+   "cqr_mondrian": 0.9074074074074074
+  },
+  "InstaPay pay-in": {
+   "n": 285,
+   "cqr_global": 0.9298245614035088,
+   "cqr_mondrian": 0.9368421052631579
+  },
+  "InstaPay payout": {
+   "n": 3051,
+   "cqr_global": 0.8977384464110127,
+   "cqr_mondrian": 0.8885611274991806
+  },
+  "Interac e-Transfer pay-in": {
+   "n": 890,
+   "cqr_global": 0.8887640449438202,
+   "cqr_mondrian": 0.8921348314606742
+  },
+  "Interac e-Transfer payout": {
+   "n": 225,
+   "cqr_global": 0.8711111111111111,
+   "cqr_mondrian": 0.9066666666666666
+  },
+  "MTO-Alpha book transfer": {
+   "n": 13141,
+   "cqr_global": 0.9034320066965984,
+   "cqr_mondrian": 0.9064759150749563
+  },
+  "MTO-Beta book transfer": {
+   "n": 3880,
+   "cqr_global": 0.9002577319587629,
+   "cqr_mondrian": 0.9054123711340206
+  },
+  "MTO-Gamma book transfer": {
+   "n": 2574,
+   "cqr_global": 0.8888888888888888,
+   "cqr_mondrian": 0.8947163947163947
+  },
+  "NIP": {
+   "n": 302,
+   "cqr_global": 0.8973509933774835,
+   "cqr_mondrian": 0.8973509933774835
+  },
+  "NIP pay-in": {
+   "n": 229,
+   "cqr_global": 0.9082969432314411,
+   "cqr_mondrian": 0.8951965065502183
+  },
+  "NIP payout": {
+   "n": 1510,
+   "cqr_global": 0.8887417218543047,
+   "cqr_mondrian": 0.8821192052980132
+  },
+  "NPP / Osko pay-in": {
+   "n": 674,
+   "cqr_global": 0.8946587537091988,
+   "cqr_mondrian": 0.8946587537091988
+  },
+  "NPP / Osko payout": {
+   "n": 260,
+   "cqr_global": 0.8961538461538462,
+   "cqr_mondrian": 0.9076923076923077
+  },
+  "PayShap pay-in": {
+   "n": 457,
+   "cqr_global": 0.9234135667396062,
+   "cqr_mondrian": 0.9234135667396062
+  },
+  "PayShap payout": {
+   "n": 256,
+   "cqr_global": 0.88671875,
+   "cqr_mondrian": 0.89453125
+  },
+  "PesaLink": {
+   "n": 244,
+   "cqr_global": 0.9139344262295082,
+   "cqr_mondrian": 0.9139344262295082
+  },
+  "PesaLink pay-in": {
+   "n": 242,
+   "cqr_global": 0.9173553719008265,
+   "cqr_mondrian": 0.9214876033057852
+  },
+  "PesaLink payout": {
+   "n": 1088,
+   "cqr_global": 0.9108455882352942,
+   "cqr_mondrian": 0.9090073529411765
+  },
+  "Pix payout": {
+   "n": 885,
+   "cqr_global": 0.8926553672316384,
+   "cqr_mondrian": 0.8994350282485876
+  },
+  "SEPA Instant": {
+   "n": 234,
+   "cqr_global": 0.9102564102564102,
+   "cqr_mondrian": 0.8717948717948718
+  },
+  "SEPA Instant pay-in": {
+   "n": 1355,
+   "cqr_global": 0.9084870848708487,
+   "cqr_mondrian": 0.9070110701107011
+  },
+  "SEPA Instant payout": {
+   "n": 935,
+   "cqr_global": 0.9133689839572192,
+   "cqr_mondrian": 0.9240641711229947
+  },
+  "SPEI": {
+   "n": 285,
+   "cqr_global": 0.8982456140350877,
+   "cqr_mondrian": 0.9157894736842105
+  },
+  "SPEI pay-in": {
+   "n": 219,
+   "cqr_global": 0.9223744292237442,
+   "cqr_mondrian": 0.9041095890410958
+  },
+  "SPEI payout": {
+   "n": 2403,
+   "cqr_global": 0.9126092384519351,
+   "cqr_mondrian": 0.9076154806491885
+  },
+  "SWIFT": {
+   "n": 3814,
+   "cqr_global": 0.8875196643943366,
+   "cqr_mondrian": 0.8985317252228632
+  },
+  "UPI": {
+   "n": 1154,
+   "cqr_global": 0.9072790294627383,
+   "cqr_mondrian": 0.902946273830156
+  },
+  "UPI pay-in": {
+   "n": 287,
+   "cqr_global": 0.8989547038327527,
+   "cqr_mondrian": 0.8815331010452961
+  },
+  "UPI payout": {
+   "n": 6846,
+   "cqr_global": 0.9059304703476483,
+   "cqr_mondrian": 0.9034472684779433
+  },
+  "USDC off-ramp": {
+   "n": 842,
+   "cqr_global": 0.9299287410926366,
+   "cqr_mondrian": 0.9358669833729216
+  },
+  "USDC on-ramp": {
+   "n": 878,
+   "cqr_global": 0.8678815489749431,
+   "cqr_mondrian": 0.8906605922551253
+  },
+  "Zengin (24x7) pay-in": {
+   "n": 397,
+   "cqr_global": 0.906801007556675,
+   "cqr_mondrian": 0.9017632241813602
+  },
+  "Zengin (24x7) payout": {
+   "n": 831,
+   "cqr_global": 0.9025270758122743,
+   "cqr_mondrian": 0.910950661853189
+  }
+ },
+ "conformal": {
+  "global_offset_log": 0.04063457385952329,
+  "per_kind_offset_log": {
+   "ACH": 0.04063457385952329,
+   "ACH pay-in": 0.25405421954150764,
+   "Aani": 0.04063457385952329,
+   "Aani pay-in": -0.01975543245612843,
+   "Aani payout": 0.14674517420361877,
+   "BECS": 0.04063457385952329,
+   "BECS pay-in": 0.04063457385952329,
+   "Bacs": 0.04063457385952329,
+   "Bacs pay-in": 0.23596739935991096,
+   "EFT": 0.04063457385952329,
+   "EFT (KE)": 0.04063457385952329,
+   "EFT (KE) pay-in": 0.04063457385952329,
+   "EFT (ZA)": 0.04063457385952329,
+   "EFT (ZA) pay-in": 0.04063457385952329,
+   "EFT pay-in": 0.2915412857175257,
+   "FAST": -0.04295230730347355,
+   "FAST pay-in": 0.09953348897004,
+   "FAST payout": 0.02704364400997883,
+   "Faster Payments": 0.0179772778639411,
+   "Faster Payments pay-in": 0.050489949407682144,
+   "Faster Payments payout": 0.025870023408604226,
+   "FedNow": -0.004917256250122293,
+   "FedNow pay-in": 0.012760139519355729,
+   "FedNow payout": 0.14566952942718125,
+   "InstaPay": -0.08328643728860019,
+   "InstaPay pay-in": 0.21789143762501606,
+   "InstaPay payout": -0.012438233459916237,
+   "Interac e-Transfer": 0.04063457385952329,
+   "Interac e-Transfer pay-in": 0.09492592486881879,
+   "Interac e-Transfer payout": 0.5256283894360179,
+   "MTO-Alpha book transfer": 0.06364749752086585,
+   "MTO-Beta book transfer": 0.08911561326579598,
+   "MTO-Gamma book transfer": 0.09711149676939002,
+   "NEFT (NG)": 0.04063457385952329,
+   "NEFT (NG) pay-in": 0.04063457385952329,
+   "NIP": 0.02924372688165411,
+   "NIP pay-in": -0.0407684683182179,
+   "NIP payout": -0.03865901510930403,
+   "NPP / Osko": 0.23460210124770087,
+   "NPP / Osko pay-in": 0.03548688728104521,
+   "NPP / Osko payout": 0.12495047288737937,
+   "PESONet": 0.04063457385952329,
+   "PESONet pay-in": 0.04063457385952329,
+   "PayShap": -0.060075990641521804,
+   "PayShap pay-in": 0.031225952450977035,
+   "PayShap payout": 0.10708099082595779,
+   "PesaLink": 0.002471256005269762,
+   "PesaLink pay-in": 0.09449143397996407,
+   "PesaLink payout": 0.01693806633356365,
+   "Pix": 0.25810208439204496,
+   "Pix pay-in": 0.0013452379652705293,
+   "Pix payout": 0.06401013576512438,
+   "SEPA Credit Transfer": 0.04063457385952329,
+   "SEPA Credit Transfer pay-in": 0.41894357727736686,
+   "SEPA Instant": -0.019786118573610956,
+   "SEPA Instant pay-in": 0.03786265891472451,
+   "SEPA Instant payout": 0.08937115258816042,
+   "SPEI": 0.07729821631949063,
+   "SPEI batch": 0.28566200866125246,
+   "SPEI batch pay-in": 0.04063457385952329,
+   "SPEI pay-in": -0.08331753961185084,
+   "SPEI payout": 0.015530337403329986,
+   "SWIFT": 0.16834747045470078,
+   "UAEFTS": 0.04063457385952329,
+   "UAEFTS pay-in": -0.17206503237117765,
+   "UPI": 0.017070392977678317,
+   "UPI pay-in": -0.017464677375623294,
+   "UPI payout": 0.028230603849960345,
+   "USDC off-ramp": 0.1040664827666733,
+   "USDC on-ramp": 0.22194576162187296,
+   "Zengin (24x7)": 0.6742298419695132,
+   "Zengin (24x7) pay-in": 0.012895728928156824,
+   "Zengin (24x7) payout": 0.10094236411036395,
+   "Zengin core hours": 0.044081491381184,
+   "Zengin core hours pay-in": 0.17630590222381048
+  }
+ },
+ "q90_top_features": {
+  "kind": 0.4474,
+  "planned_p50_log": 0.2195,
+  "planned_p90_log": 0.162,
+  "dst_country": 0.0263,
+  "src_country": 0.0227,
+  "amount_usd_log": 0.0179,
+  "local_hour": 0.0171,
+  "op_slow_ratio_1h": 0.0157,
+  "op_slow_ratio_24h": 0.015,
+  "op_n_24h": 0.0134
+ }
+}

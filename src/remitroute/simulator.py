@@ -10,6 +10,10 @@ here, adds:
   * weekends: MTO book transfers are slower (thin compliance staffing)
   * compliance holds: larger MTO transfers are sometimes held for hours
   * heavy-tailed latency: lognormal around the configured p50 / p90
+  * systematic bias: every (rail, from-country, to-country) has its own hidden latency
+    multiplier, every operator its own hidden failure offset, MTOs and ramps slow down
+    overnight local time and with larger amounts (more screening). The configured p50 is
+    the advertised SLA; reality differs in ways only data can reveal.
 Hidden state is written to the logs in `hidden_*` columns for analysis only; models must
 never train on them.
 
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import zlib
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -74,15 +79,26 @@ class HiddenWorld:
     start: datetime
     end: datetime
     rng: np.random.Generator
+    seed: int = 0
     outages: dict[str, list[Outage]] = field(default_factory=dict)
     drift: dict[str, np.ndarray] = field(default_factory=dict)  # weekly logit offsets
+    fail_offset: dict[str, float] = field(default_factory=dict)  # static logit offset per operator
+    lane_bias: dict[tuple[str, str, str], float] = field(default_factory=dict)  # latency multiplier
+
+    def lane(self, kind: str, a: str, b: str) -> float:
+        k = (kind, a, b)
+        if k not in self.lane_bias:
+            # derived from a hash so it does not depend on the order lanes are first seen
+            r = np.random.default_rng([zlib.crc32("|".join(k).encode()), self.seed])
+            self.lane_bias[k] = float(r.lognormal(0, 0.5))
+        return self.lane_bias[k]
 
     OUTAGES_PER_30D = {"mto": 2.0, "ramp": 3.0, "swift": 1.0, "rail": 0.4}
 
     @classmethod
     def generate(cls, g: Graph, start: datetime, end: datetime, seed: int) -> "HiddenWorld":
         rng = np.random.default_rng(seed)
-        hw = cls(start, end, rng)
+        hw = cls(start, end, rng, seed)
         days = (end - start).total_seconds() / 86400
         weeks = int(days // 7) + 2
         for key in sorted({health_key(g, e) for e in g.edges}):
@@ -100,6 +116,7 @@ class HiddenWorld:
                                    slowdown=float(rng.uniform(3, 10))))
             hw.outages[key] = outs
             hw.drift[key] = np.cumsum(rng.normal(0, 0.08, weeks))
+            hw.fail_offset[key] = float(rng.normal(0, 0.5))
         return hw
 
     def outage_at(self, key: str, t: datetime) -> Outage | None:
@@ -159,6 +176,14 @@ def simulate_hop(g: Graph, hw: HiddenWorld, e: Edge, amount: float, ready: datet
         lat = float(rng.lognormal(math.log(e.p50_min), sigma))
     else:
         lat = 0.0
+    src_c = g.nodes[e.src].country or "GLOBAL"
+    dst_c = g.nodes[e.dst].country or "GLOBAL"
+    slow *= hw.lane(e.kind, src_c, dst_c)
+    if "book transfer" in e.kind or "USDC" in e.kind:
+        local_h = start.astimezone(ZoneInfo(e.schedule.tz)).hour
+        if local_h < 6:
+            slow *= 1.8  # overnight: thin operations and compliance staffing
+        slow *= 1 + 0.25 * max(0.0, math.log10(max(amount_usd, 1) / 200))
     mtc = _minutes_to_cutoff(e, start)
     if mtc is not None and mtc < 90:
         slow *= float(rng.uniform(1.3, 2.5))
@@ -176,7 +201,7 @@ def simulate_hop(g: Graph, hw: HiddenWorld, e: Edge, amount: float, ready: datet
     p_fail = 1.0 - e.success_prob
     out = hw.outage_at(key, start) if key != "own-account" else None
     if key != "own-account":
-        logit = math.log(p_fail / (1 - p_fail)) + hw.drift_at(key, start)
+        logit = math.log(p_fail / (1 - p_fail)) + hw.drift_at(key, start) + hw.fail_offset.get(key, 0.0)
         p_fail = 1 / (1 + math.exp(-logit))
     if out is not None:
         p_fail = 1 - (1 - p_fail) * (1 - out.fail_prob)
