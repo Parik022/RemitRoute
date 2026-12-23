@@ -1,4 +1,4 @@
-# RemitRoute design (v0.1, 20 Dec 2026)
+# RemitRoute design (v1.0, 23 Dec 2026)
 
 ## Problem
 Given a sender in country A, a receiver in country B (or the same country), an amount and a
@@ -56,6 +56,28 @@ hops are forecast at their planned start (LightGBM q50 + conformal q90 -> lognor
 400-500 whole-path samples are drawn through schedules and failures. Pick the cheapest
 route with P(delivered by deadline) >= confidence, else the most reliable.
 
+## Operator health bandit (src/remitroute/bandit.py)
+Per operator (an MTO, a bank's wire desk, a rail in one country, the stablecoin ramp), a
+Beta posterior on the failure rate: prior = the LightGBM failure forecast worth k = 30 hops,
+evidence = failures among hops that finished in the last 45 minutes (fleet log plus our own
+transfers). Old evidence leaves the window, so the estimate recovers after an outage
+(sliding-window Thompson sampling for non-stationary bandits). Each Monte Carlo path draws
+its own failure rate from the posterior, so thin or bad evidence widens the on-time
+distribution and the chance constraint steers away, with no hand-tuned circuit breaker.
+
+## Failover (src/remitroute/failover.py)
+A failed hop returns the money (fees refunded) to the hop's source account at the time the
+failure is known. The router then searches again from that account, without the operator
+that failed, picking the fastest route (at most two re-routes). Every hop emits an event
+(ready, start, end, amounts, attempt number), which is also what the API streams.
+
+## Service (src/remitroute/service.py)
+FastAPI. `POST /v1/quotes` returns the Pareto routes with Monte Carlo risk, the
+recommended route and per-hop SHAP reasons. `POST /v1/transfers` executes in the simulated
+world and replays on an accelerated clock; `GET /v1/transfers/{id}` and the SSE stream
+`/events` show where the money is. Finished hops feed the bandit. State is in process
+memory (one worker); Redis is the scale-out step.
+
 ## Compliance (hard constraints, applied before search)
 Per-country outbound caps (India LRS USD 250k, a Nigeria FX cap), KYC tiers (stablecoin
 and larger MTO amounts need full KYC), blocked corridors, blocked rails.
@@ -71,7 +93,8 @@ and larger MTO amounts need full KYC), blocked corridors, blocked rails.
 
 ## Metrics
 Cost in USD and % of send, arrival time, P90 coverage, deadline hit rate, failure rate,
-regret vs an oracle; five policies compared on the same held-out month.
+gap to an oracle. Five policies plus an oracle and four ablations are compared on the same
+2,877 held-out requests with paired bootstrap intervals (reports/policy_eval.md).
 
 ## Out of scope (future work)
 C++/Rust planner, Kafka, GNNs, reinforcement learning, LLM agents.

@@ -44,7 +44,7 @@ def _calendar_features(df: pd.DataFrame) -> pd.DataFrame:
         m = (tz == z).to_numpy()
         local = df.loc[m, "start"].dt.tz_convert(z)
         hour[m] = local.dt.hour + local.dt.minute / 60
-        wday[m] = local.dt.weekday
+        wday[m] = local.dt.day_of_week
         c = cutoff[m].to_numpy()
         tc = (c - hour[m]) * 60
         to_cut[m] = np.where(c < 24, tc, np.nan)

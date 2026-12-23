@@ -1,47 +1,13 @@
 # RemitRoute
 
-Route-agnostic cross-border payment routing. Give it a sender country, a receiver country
-(or the same one), an amount and a time; it returns every route that is best on cost vs
-arrival time, with hop-by-hop tracking: rails, cut-off waits, fees and FX at each hop.
+**The cheapest cross-border route that still arrives on time, with hop-by-hop tracking.**
 
-```
-$ remitroute --from US --to JP --amount 2000 --at 2026-12-21T15:00
-FASTEST   FedNow pay-in -> MTO-Beta book transfer -> Zengin payout       3 min,  $28.89
-CHEAPEST  ACH pay-in -> MTO-Alpha book transfer -> Zengin payout        4.5 h,   $11.39
-```
-
-Status: week 1. Done: graph, calendars, exact Pareto router (1.7 ms p50 per query),
-compliance filters, real daily FX history, and a transfer simulator with hidden dynamics.
-Week 2: LightGBM hop P50/P90 and failure models with conformal calibration, and Monte Carlo
-chance-constrained deadline routing. Next: sliding-window bandit and failover, FastAPI,
-full five-policy evaluation, map front end.
-
-## Simulated year (seed 0)
-`remitroute-sim --days 365 --per-day 400` (about 3 minutes) writes `data/sim/transfers.parquet`
-and `data/sim/hops.parquet`: 145,964 transfers, 690,433 hop logs, 570 hidden outages.
-The static planner's promise is late by more than an hour on 26% of delivered transfers,
-and hops during an outage succeed 41% of the time vs 99.5% normally. Those gaps are what
-the ML models and the bandit have to close. Columns named `hidden_*` hold the simulator's
-secret state and are for analysis only, never features.
-See [docs/design.md](docs/design.md).
-
-## Hop delivery-time models (week 2)
-`python -m remitroute.ml.train_eta` (about 25 s) trains on 8 months of hops, calibrates on
-2, tests on the last 2. Full numbers: [reports/eta_report.md](reports/eta_report.md).
-
-| P90 promise | overall coverage | lanes off target by >5 pts | coverage during outages |
-|---|---|---|---|
-| static SLA priors | 87.6% | 40% of 94 lanes | 44.6% |
-| LightGBM + conformal | 90.1% | 2% | 64.2% |
-
-The failure classifier lifts AUC from 0.61 (static priors) to 0.77, mostly from live
-operator-health features (failure rate and slowness over the last hour, from finished
-hops only).
-
-## Deadline routing (Monte Carlo, chance-constrained)
-"Cheapest route that arrives by the deadline with 90% probability." Per-hop P90s don't add
-up and cut-offs make delays jump, so the router samples whole paths over the learned hop
-distributions (`src/remitroute/risk.py`, about 0.05 s per query).
+Give it a sender country, a receiver country (or the same one), an amount, a time and,
+if you like, a deadline. It searches a graph of banks, payment rails, money-transfer
+operators and a stablecoin ramp, learns how long each hop really takes and how often it
+fails, and picks the cheapest route that arrives by the deadline with 90% probability.
+When a hop fails mid-transfer it re-routes from wherever the money is. Any country pair
+works; US to Japan is just the demo story.
 
 ```
 $ remitroute --from US --to JP --amount 2000 --kyc 2 --deadline 6 --at 2026-12-21T15:00
@@ -51,42 +17,143 @@ $ remitroute --from US --to JP --amount 2000 --kyc 2 --deadline 6 --at 2026-12-2
    $47.62  on time 96.4%  P90     1h 46m  plan says    20m  USDC on-ramp > USDC off-ramp
 ```
 
-Held-out evaluation (`python -m remitroute.ml.eval_deadline --n 3000`, 2,888 requests from
-the last two months, each route executed in the simulator with common random numbers;
-[reports/deadline_eval.md](reports/deadline_eval.md)):
+## Results
+
+Held-out evaluation on 2,877 deadline requests from the last two simulated months. Every
+policy picks from the same candidates, and each pick is executed in the simulated world
+with the same random seed. Intervals are 95% paired bootstrap
+([reports/policy_eval.md](reports/policy_eval.md)).
 
 | policy | on time | failed | mean cost |
 |---|---|---|---|
-| cheapest meeting the deadline on static priors | 74.9% | 3.2% | $14.28 |
-| same with learned P50 delays | 75.9% | 3.2% | $14.57 |
-| **Monte Carlo, 90% chance constraint** | **84.2%** | 3.4% | $16.45 |
-| always fastest | 84.0% | 4.8% | $19.19 |
+| cheapest meeting the deadline on advertised SLAs | 74.8% | 3.7% | $13.68 |
+| same, with learned typical (P50) delays | 76.6% | 3.7% | $13.98 |
+| always the fastest route | 84.5% | 4.9% | $18.57 |
+| Monte Carlo, 90% chance constraint (LightGBM + CQR) | 84.5% | 3.9% | $15.85 |
+| **RemitRoute** (+ operator-health bandit + failover) | **85.3%** | **2.6%** | **$15.82** |
+| oracle (knows every outcome in advance) | 86.9% | 2.0% | $14.47 |
 
-The chance-constrained router is as punctual as always paying for the fastest route, at
-14% lower cost, and 9 points more punctual than deadline routing on averages. Some 1-hour
-deadlines are infeasible for every policy, which is why no policy reaches 90% overall.
+* RemitRoute is as punctual as always paying for the fastest route (+0.8 points), costs
+  **15% less** ($15.82 vs $18.57) and fails about half as often.
+* Against deadline routing on averages it is **10.5 points more punctual**.
+* It closes a third of the on-time gap between the plain Monte Carlo router and the oracle.
+  Ablations show where that comes from: failover adds +0.7 points (+0.4 to +1.0); the bandit
+  and the live-health features each add +0.2 to +0.3, which is within noise; the conformal
+  step matters for calibrated promises, not for this metric.
+* Some 1-hour deadlines are infeasible for every policy (even the oracle reaches only 74%
+  at 1 hour), which is why nothing gets to 90% overall.
+
+Hop models ([reports/eta_report.md](reports/eta_report.md), [reports/shap_report.md](reports/shap_report.md)):
+
+| P90 promise | coverage | lanes off target by >5 pts | coverage during outages |
+|---|---|---|---|
+| advertised SLAs | 87.6% | 40% of 94 lanes | 44.6% |
+| LightGBM + conformal (CQR) | 90.1% | 2% | 64.2% |
+
+Failure AUC goes from 0.61 (advertised success rates) to 0.77. SHAP shows why: live
+operator-health features explain 35% of the failure model's output on normal hops and 80%
+during outages.
+
+Service ([reports/load_test.md](reports/load_test.md)): a full quote (three Pareto searches,
+LightGBM on every candidate hop, 400 Monte Carlo paths per route, SHAP reasons) takes
+43 ms p50; 52 quotes/s at 218 ms p95 on 4 vCPUs. The bare Pareto search is 1.7 ms p50.
+
+## How it works
+
+```
+                 World Bank RPW fees, Fed H.10 FX, holidays and cut-offs
+                                    |
+  graph.py   109 accounts, 964 hops: SWIFT + correspondents, domestic instant/batch rails,
+             3 MTO networks, USDC ramp. Each hop: fees, FX margin, schedule, limits, KYC
+                                    |
+  router.py  exact multi-criteria label-setting search (Martins) -> every route that is
+             best on (arrival, amount delivered); exact because hops are FIFO and monotone
+                                    |
+  ml/        LightGBM P50 / P90 delay + failure per hop, live operator-health features,
+             conformal calibration (CQR, per rail kind); SHAP reasons
+                                    |
+  risk.py    sample whole paths through schedules, delays and failures (Monte Carlo);
+             pick the cheapest with P(on time) >= 90%
+  bandit.py  sliding-window Beta posterior per operator, Thompson draws inside the Monte Carlo
+                                    |
+  failover.py  execute hop by hop; on failure re-route from where the money is
+  service.py   FastAPI: quotes, transfers, live hop events (SSE), metrics
+```
+
+The data a real router would learn from (hop-level timings and failures) is not public,
+so `simulator.py` generates a year of it with hidden dynamics the router never sees:
+outages, drifting success rates, per-lane delay bias, cut-off congestion, weekend and
+overnight slowdowns, compliance holds. Seed 0: 145,964 transfers, 690,433 hops, 570
+outages; the advertised plan is late by more than an hour on 26% of transfers. Details:
+[docs/design.md](docs/design.md).
+
+## API
+
+```
+uvicorn remitroute.service:app --app-dir src --port 8000      # or: docker build -t remitroute . && docker run -p 8000:8000 remitroute
+
+curl -X POST localhost:8000/v1/quotes -H 'content-type: application/json' \
+  -d '{"origin":"US","destination":"JP","amount":2000,"deadline_hours":24}'
+curl -X POST localhost:8000/v1/transfers -H 'content-type: application/json' \
+  -d '{"origin":"US","destination":"JP","amount":2000,"deadline_hours":24}'
+curl -N localhost:8000/v1/transfers/<id>/events      # hop_started / hop_finished / done
+```
+
+| endpoint | what it does |
+|---|---|
+| `POST /v1/quotes` | Pareto routes, each with P(success), P(on time), P50/P90 arrival; the recommended route; top SHAP reasons per hop |
+| `POST /v1/transfers` | send on the recommended (or a chosen) route; runs in the simulated world with failover |
+| `GET /v1/transfers/{id}` | where the money is now: finished, in-progress and failed hops |
+| `GET /v1/transfers/{id}/events` | the same as a Server-Sent Events stream |
+| `GET /v1/operators` | the bandit's live failure-rate posterior per operator |
+| `GET /healthz`, `GET /metrics` | liveness, counters, quote latency p50/p99 |
+
+Transfers replay on an accelerated clock (`REMITROUTE_SPEED`, default 3,600 simulated
+seconds per real second). Interactive docs at `/docs`.
 
 ## Web demo
-`web/` is a static page over precomputed engine output (all 240 corridors x 3 amounts x 2
-departure times; `python scripts/build_web_data.py` rebuilds `web/data/`). Serve it with
-`python -m http.server -d web` and open http://localhost:8000. It shows the Pareto routes on
-a world map, Monte Carlo on-time curves against a deadline slider, and a hop-by-hop live
-tracker. A FastAPI backend for live queries comes next.
 
-## Run
+`web/` is a static page over precomputed engine output (240 corridors x 3 amounts x 2
+departure times; `python scripts/build_web_data.py` rebuilds it). `python -m http.server -d web`
+and open http://localhost:8000: routes on a world map, on-time odds against a deadline, and
+a hop-by-hop tracker.
+
+## Run everything
+
 ```
 python -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-pytest -q
+pip install -e '.[dev,api]'
+pytest -q                                          # 186 tests
 remitroute --from KE --to PH --amount 50000 --all
-remitroute-sim                          # one simulated year -> data/sim (3 min)
-python -m remitroute.ml.train_eta       # models -> models/, report -> reports/
-remitroute --from US --to JP --amount 2000 --deadline 6
+remitroute-sim                                     # simulated year -> data/sim (3 min)
+python -m remitroute.ml.train_eta                  # models -> models/ (committed), reports/
+python -m remitroute.ml.explain                    # SHAP report
+python -m remitroute.ml.eval_policies --n 3000     # final evaluation (6 min)
+remitroute-api                                     # the HTTP service
+python loadtest/bench.py --clients 8               # or: locust -f loadtest/locustfile.py
 ```
 
-Data note: real inputs are corridor fees and FX margins from the World Bank Remittance
-Prices Worldwide data (last four quarters to 2025 Q3; 34 of our corridors priced directly,
-the rest from the sending country's quotes; see `scripts/build_rpw_calibration.py`), public
-holidays, rail hours and cut-offs, and daily FX from the US Federal Reserve H.10 release (AUD BRL CAD EUR GBP INR JPY MXN SGD ZAR) plus the AED peg.
-NGN, KES and PHP rates, hop delays, failures and outages are simulated. MTO names are
-fictional.
+CI (`.github/workflows/ci.yml`) runs the tests, builds the Docker image and smoke-tests it.
+
+## Where things are
+
+| path | contents |
+|---|---|
+| `src/remitroute/world.py`, `graph.py`, `schedule.py` | countries, rails, operators; the graph; business calendars |
+| `src/remitroute/router.py` | Pareto route search and route picking |
+| `src/remitroute/simulator.py` | the simulated world and the logging policy |
+| `src/remitroute/ml/` | features, training, predictor, SHAP, evaluations |
+| `src/remitroute/risk.py`, `bandit.py`, `failover.py` | Monte Carlo routing, operator health, re-routing |
+| `src/remitroute/service.py` | FastAPI service |
+| `reports/` | every number quoted above |
+| `docs/design.md`, `docs/writeup.md` | design notes; the case-study write-up |
+
+## Data and limits
+
+Real inputs: corridor fees and FX margins from the World Bank Remittance Prices Worldwide
+data (last four quarters to 2025 Q3; 34 corridors priced directly, the rest from the sending
+country's quotes), public holidays, rail hours and cut-offs, and daily FX from the Federal
+Reserve H.10 release (AUD BRL CAD EUR GBP INR JPY MXN SGD ZAR) plus the AED peg. Simulated:
+NGN, KES and PHP rates, hop delays, failures and outages. MTO names are fictional. Results
+are on simulated hop data, so they show the method works and how much each part
+contributes, not what a specific real provider would see.
