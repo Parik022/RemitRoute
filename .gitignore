@@ -6,4 +6,3 @@ venv/
 *.egg-info/
 data/raw/
 data/sim/
-models/

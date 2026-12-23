@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Callable
 
 import numpy as np
 
@@ -68,12 +69,17 @@ def candidate_routes(g: Graph, origin: str, destination: str, amount: float, dep
 
 
 def simulate_route(route: Route, forecasts: list[HopForecast | None], depart: datetime,
-                   n: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-    """Returns (arrival minutes after depart, delivered flags) for n sampled executions."""
+                   n: int, rng: np.random.Generator,
+                   fail_draws: list[np.ndarray | None] | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Returns (arrival minutes after depart, delivered flags) for n sampled executions.
+
+    fail_draws optionally gives, per hop, n sampled failure probabilities (one per path),
+    e.g. Thompson draws from an operator-health posterior; otherwise the forecast's p_fail.
+    """
     t = np.full(n, 0.0)
     ok = np.ones(n, dtype=bool)
     base = depart
-    for h, fc in zip(route.hops, forecasts):
+    for j, (h, fc) in enumerate(zip(route.hops, forecasts)):
         e = h.edge
         if fc is None:
             continue
@@ -86,12 +92,21 @@ def simulate_route(route: Route, forecasts: list[HopForecast | None], depart: da
         if e.arrival_schedule is not None:
             t = np.array([(e.arrival_schedule.next_start(base + timedelta(minutes=float(x))) - base).total_seconds() / 60
                           for x in t])
-        ok &= rng.random(n) >= fc.p_fail
+        p_fail = fc.p_fail if fail_draws is None or fail_draws[j] is None else fail_draws[j]
+        ok &= rng.random(n) >= p_fail
     return t, ok
 
 
+FailSampler = Callable[[Graph, Edge, HopForecast, int, np.random.Generator], np.ndarray]
+
+
 def profile_routes(g: Graph, routes: list[Route], depart: datetime, pred: HopPredictor,
-                   deadline: datetime | None = None, n: int = 500, seed: int = 0) -> list[RiskProfile]:
+                   deadline: datetime | None = None, n: int = 500, seed: int = 0,
+                   fail_sampler: FailSampler | None = None,
+                   forecasts: list[list[HopForecast | None]] | None = None) -> list[RiskProfile]:
+    """Monte Carlo profile of each route. `fail_sampler(g, edge, forecast, n, rng)` can replace
+    the model's point failure probability with per-path draws (see bandit.py); `forecasts`
+    reuses hop forecasts from an earlier call instead of predicting again."""
     rng = np.random.default_rng(seed)
     # forecast each candidate's hops at their planned start times, in one batch
     batch, owners = [], []
@@ -100,13 +115,19 @@ def profile_routes(g: Graph, routes: list[Route], depart: datetime, pred: HopPre
             if h.edge.kind not in OWN:
                 batch.append((h.edge, h.start, g.to_usd(h.amount_in, h.ccy_in), j))
                 owners.append((i, j))
-    fcs = pred.forecast(g, batch, depart)
-    per_route: list[list[HopForecast | None]] = [[None] * len(r.hops) for r in routes]
-    for (i, j), f in zip(owners, fcs):
-        per_route[i][j] = f
+    if forecasts is None:
+        fcs = pred.forecast(g, batch, depart)
+        per_route: list[list[HopForecast | None]] = [[None] * len(r.hops) for r in routes]
+        for (i, j), f in zip(owners, fcs):
+            per_route[i][j] = f
+    else:
+        per_route = forecasts
     out = []
     for r, fc in zip(routes, per_route):
-        t, ok = simulate_route(r, fc, depart, n, rng)
+        draws = None
+        if fail_sampler is not None:
+            draws = [None if f is None else fail_sampler(g, h.edge, f, n, rng) for h, f in zip(r.hops, fc)]
+        t, ok = simulate_route(r, fc, depart, n, rng, draws)
         p_on = None
         if deadline is not None:
             limit = (deadline - depart).total_seconds() / 60

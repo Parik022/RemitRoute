@@ -47,7 +47,8 @@ class HopPredictor:
         self.q90 = lgb.Booster(model_file=str(d / "hop_q90.txt"))
         self.fail = lgb.Booster(model_file=str(d / "hop_fail.txt"))
         conf = json.loads((d / "conformal.json").read_text())
-        self.global_off = conf["global_offset_log"]
+        # conformal: "mondrian" (per edge kind), "global", or "off" (raw quantile model, ablation)
+        self.global_off = conf["global_offset_log"] if conformal != "off" else 0.0
         self.kind_off = conf["per_kind_offset_log"] if conformal == "mondrian" else {}
         self.health = health or HealthTracker()
         self.features = self.q90.feature_name()
@@ -83,3 +84,25 @@ class HopPredictor:
         pf = self.fail.predict(X)
         sig = np.maximum(q90 - q50, 1e-3) / Z90
         return [HopForecast(float(m), float(s), float(p)) for m, s, p in zip(q50, sig, pf)]
+
+
+class ReplayPredictor(HopPredictor):
+    """Same models, for live use after the simulated log ends.
+
+    Operator health for a query at time t is read at the same weekday and time of day in
+    the last full week of the log, so a demo or the API sees realistic health features
+    (including any outage running at that moment of the replayed week).
+    """
+
+    def __init__(self, *args, log_end: datetime, **kw):
+        super().__init__(*args, **kw)
+        end = pd.Timestamp(log_end).tz_convert("UTC").normalize()
+        self.week_start = end - pd.Timedelta(days=7 + end.weekday())  # a Monday, a full week before the end
+
+    def map_time(self, now: datetime) -> datetime:
+        ts = pd.Timestamp(now).tz_convert("UTC")
+        offset = pd.Timedelta(days=ts.weekday(), hours=ts.hour, minutes=ts.minute, seconds=ts.second)
+        return (self.week_start + offset).to_pydatetime()
+
+    def forecast(self, g, hops, now):
+        return super().forecast(g, hops, self.map_time(now))
