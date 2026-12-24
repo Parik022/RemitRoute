@@ -94,5 +94,8 @@ French reply wrote "8 548,32", which the figure check misread, so it was rewritt
 * The same person wrote the requests and the prompt. Real users will word things differently.
 * The free Gemini tier may use what you type to improve Google's products, and allows a limited
   number of requests a day.
-* There is no per-user rate limit on `POST /v1/assistant`. Add one before opening it to the public
-  with a paid key.
+* `POST /v1/assistant` allows 6 questions a minute per visitor and 200 a day in total
+  (`REMITROUTE_ASK_PER_MINUTE`, `REMITROUTE_ASK_PER_DAY`). The counts are kept per server process, so
+  with a paid key also set a spending limit at the provider.
+* If the first model is overloaded or out of quota, the hosted service tries
+  `gemini-3.5-flash-lite` (`LLM_FALLBACK_MODEL`). The evaluation above does not cover it.

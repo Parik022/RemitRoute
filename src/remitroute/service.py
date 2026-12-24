@@ -28,6 +28,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -40,7 +41,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -50,6 +51,7 @@ from .bandit import OperatorHealth
 from .failover import REFUND, REFUND_MINUTES, HopEvent, execute
 from .fx import FxHistory
 from .graph import Graph, build_world_graph
+from .limits import Limits
 from .payments import IdempotencyConflict, Store
 from .risk import RiskProfile, candidate_routes, pick_chance_constrained, profile_routes
 from .router import Route, find_routes, pick
@@ -61,6 +63,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEED = float(os.environ.get("REMITROUTE_SPEED", "3600"))
 MC_SAMPLES = int(os.environ.get("REMITROUTE_MC", "400"))
 DB_PATH = Path(os.environ.get("REMITROUTE_DB", ROOT / "var" / "remitroute.db"))
+ASK_LIMITS = Limits(per_visitor=int(os.environ.get("REMITROUTE_ASK_PER_MINUTE", "6")),
+                    per_day=int(os.environ.get("REMITROUTE_ASK_PER_DAY", "200")))
+# tried when the first model is overloaded or out of its daily quota (Gemini counts each model separately)
+FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "" if os.environ.get("LLM_BASE_URL") else "gemini-3.5-flash-lite")
 FX_LAST = date(2026, 12, 11)  # last day of the vendored FX history
 
 
@@ -346,7 +352,8 @@ def engine() -> Engine:
 @app.get("/healthz")
 def healthz():
     e = engine()
-    return dict(ok=True, models=e.pred is not None, nodes=len(e.base.nodes), edges=len(e.base.edges),
+    ready = bool(os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY"))
+    return dict(ok=True, assistant=ready, models=e.pred is not None, nodes=len(e.base.nodes), edges=len(e.base.edges),
                 speed=SPEED)
 
 
@@ -360,19 +367,37 @@ def create_quote(q: QuoteRequest):
     return engine().quote(q)[0]
 
 
+def visitor(request: Request) -> str:
+    """The caller's address. Vercel sets x-real-ip itself; elsewhere a caller could forge it, so it is ignored."""
+    if os.environ.get("VERCEL"):
+        return request.headers.get("x-real-ip", "unknown")
+    return request.client.host if request.client else "unknown"
+
+
 @app.post("/v1/assistant")
-def ask_assistant(body: AssistantRequest):
+def ask_assistant(body: AssistantRequest, request: Request):
     """Plain-language quotes. The model reads the request and explains; the engine routes. Cannot send money."""
     from .assistant import Assistant, LLMClient, LLMError, LLMNotConfigured
     try:
-        r = Assistant(engine(), LLMClient()).ask([m.model_dump() for m in body.messages])
+        clients = [LLMClient(timeout=20, max_retries=1)]
+        if FALLBACK_MODEL and FALLBACK_MODEL != clients[0].model:
+            clients.append(LLMClient(model=FALLBACK_MODEL, timeout=20, max_retries=1))
     except LLMNotConfigured as e:
         raise HTTPException(503, str(e)) from None
-    except LLMError as e:
-        log.warning("assistant: %s", e)  # the provider's message can name the account, so callers do not see it
-        raise HTTPException(502, "the language model is unavailable, try again shortly") from None
-    return dict(reply=r.text, source=r.source, request=r.request, quote=r.quote, tool_calls=r.tool_calls,
-                unsupported_figures=r.unsupported_figures, usage=r.usage)
+    wait = ASK_LIMITS.wait(visitor(request))
+    if wait:
+        raise HTTPException(429, "too many questions, please wait a little", {"Retry-After": str(math.ceil(wait))})
+    messages = [m.model_dump() for m in body.messages]
+    for llm in clients:
+        try:
+            r = Assistant(engine(), llm).ask(messages)
+            break
+        except LLMError as e:
+            log.warning("assistant, %s: %s", llm.model, e)  # may name the account, so callers do not see it
+    else:
+        raise HTTPException(502, "the language model is unavailable, try again shortly")
+    return dict(reply=r.text, source=r.source, model=llm.model, request=r.request, quote=r.quote,
+                tool_calls=r.tool_calls, unsupported_figures=r.unsupported_figures, usage=r.usage)
 
 
 @app.post("/v1/transfers", status_code=201)
