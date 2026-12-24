@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "web",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{web,tests,docs,reports,loadtest,evals,scripts,.github}/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/v1/assistant", "destination": "/api/index" },
+    { "source": "/v1/quotes", "destination": "/api/index" },
+    { "source": "/v1/countries", "destination": "/api/index" },
+    { "source": "/healthz", "destination": "/api/index" }
+  ]
+}
