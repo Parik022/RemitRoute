@@ -219,7 +219,7 @@ class Engine:
                                       fail_sampler=sampler)
             if deadline is not None:
                 rec = routes.index(pick_chance_constrained(profiles, q.confidence).route)
-            else:  # no deadline: cheapest route among those that deliver in 90% of samples, else most reliable
+            else:  # no deadline: cheapest route among those that deliver in 97% of samples, else most reliable
                 ok = [i for i, p in enumerate(profiles) if p.p_success >= 0.97]
                 rec = (min(ok, key=lambda i: routes[i].cost_usd) if ok
                        else max(range(len(routes)), key=lambda i: profiles[i].p_success))
