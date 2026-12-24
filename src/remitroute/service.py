@@ -3,6 +3,7 @@
     uvicorn remitroute.service:app --port 8000        (or: remitroute-api)
 
     POST /v1/quotes                 Pareto routes + on-time probability + the pick + reasons
+    POST /v1/assistant              the same quote from a plain-language request (needs LLM_API_KEY)
     POST /v1/transfers              send money on a quoted route (runs in the simulated world)
     GET  /v1/transfers/{id}         where the money is now, hop by hop
     GET  /v1/transfers/{id}/events  the same as a Server-Sent Events stream
@@ -26,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -33,6 +35,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -53,6 +56,7 @@ from .router import Route, find_routes, pick
 from .simulator import HiddenWorld
 from .world import COUNTRIES, Compliance
 
+log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 SPEED = float(os.environ.get("REMITROUTE_SPEED", "3600"))
 MC_SAMPLES = int(os.environ.get("REMITROUTE_MC", "400"))
@@ -82,6 +86,22 @@ class QuoteRequest(BaseModel):
 class TransferRequest(QuoteRequest):
     route: int | None = Field(None, description="index into the quote's routes; default the recommended one")
     failover: bool = True
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class AssistantRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20, description="the conversation so far, oldest first")
+
+    @field_validator("messages")
+    @classmethod
+    def ends_with_user(cls, v: list[ChatMessage]) -> list[ChatMessage]:
+        if v[-1].role != "user":
+            raise ValueError("the last message must be from the user")
+        return v
 
 
 @dataclass
@@ -338,6 +358,21 @@ def countries():
 @app.post("/v1/quotes")
 def create_quote(q: QuoteRequest):
     return engine().quote(q)[0]
+
+
+@app.post("/v1/assistant")
+def ask_assistant(body: AssistantRequest):
+    """Plain-language quotes. The model reads the request and explains; the engine routes. Cannot send money."""
+    from .assistant import Assistant, LLMClient, LLMError, LLMNotConfigured
+    try:
+        r = Assistant(engine(), LLMClient()).ask([m.model_dump() for m in body.messages])
+    except LLMNotConfigured as e:
+        raise HTTPException(503, str(e)) from None
+    except LLMError as e:
+        log.warning("assistant: %s", e)  # the provider's message can name the account, so callers do not see it
+        raise HTTPException(502, "the language model is unavailable, try again shortly") from None
+    return dict(reply=r.text, source=r.source, request=r.request, quote=r.quote, tool_calls=r.tool_calls,
+                unsupported_figures=r.unsupported_figures, usage=r.usage)
 
 
 @app.post("/v1/transfers", status_code=201)
