@@ -141,6 +141,12 @@ and open http://localhost:8000: spin the globe, follow a transfer hop by hop, ra
 against your deadline, and break a partner mid-flight to see
 the engine's re-route, and switch partners off to see the pick change.
 
+## Put it online
+
+- Page only: point any static host at the `web/` folder (Vercel: Root Directory `web`, no build step).
+- Page and API: `render.yaml` runs the Docker image on Render. The page is at `/`, the API docs at `/docs`.
+  A free instance sleeps when idle and loses its transfer database on restart.
+
 ## Run everything
 
 ```
