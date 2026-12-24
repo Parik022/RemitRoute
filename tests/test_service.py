@@ -78,3 +78,10 @@ def test_ledger_reconciles():
     rows = client.get(f"/v1/transfers/{t['id']}/ledger").json()
     assert rows and all(isinstance(r["amount"], int) for r in rows)
     assert client.get("/v1/ledger/check").json()["ok"]
+
+
+def test_page_is_served_without_hiding_the_api():
+    assert "RemitRoute" in client.get("/").text
+    assert client.get("/data/meta.json").json()["countries"]
+    assert client.get("/healthz").json()["ok"]
+    assert client.get("/docs").status_code == 200

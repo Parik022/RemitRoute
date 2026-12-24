@@ -40,6 +40,7 @@ import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from .bandit import OperatorHealth
@@ -419,6 +420,10 @@ def metrics():
         ms = np.array(e.quote_ms) if e.quote_ms else np.array([np.nan])
         return e.metrics | e.store.counts() | dict(quote_ms_p50=float(np.nanpercentile(ms, 50)),
                                 quote_ms_p99=float(np.nanpercentile(ms, 99)))
+
+
+if (ROOT / "web").is_dir():  # the demo page, at /; must stay last so it cannot shadow the API
+    app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 
 
 def main() -> None:

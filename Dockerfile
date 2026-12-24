@@ -12,9 +12,11 @@ RUN pip install -e ".[api]"
 COPY data/fx ./data/fx
 COPY data/rpw ./data/rpw
 COPY models ./models
+COPY web ./web
 
 RUN useradd --create-home app && mkdir -p var && chown app var
 USER app
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
-CMD ["uvicorn", "remitroute.service:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT', 8000))"
+# hosts such as Render set PORT; WORKERS can go up on a bigger machine
+CMD ["sh", "-c", "exec uvicorn remitroute.service:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WORKERS:-1}"]

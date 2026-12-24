@@ -4,5 +4,4 @@
 data/raw
 data/sim
 reports/*.csv.gz
-web
 var
