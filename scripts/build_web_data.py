@@ -2,8 +2,9 @@
 
     python scripts/build_web_data.py            # needs data/sim and models/ (see README)
 
-For every ordered pair of the 16 countries, three amounts (USD 200, 2,000, 20,000 in the
-sender's currency) and two departure times (Monday 15:00 and Friday 18:00 sender local, in
+For every ordered pair of the 16 countries, six amounts (USD 100 to 100,000 in the
+sender's currency; the page recomputes fees exactly for any typed amount and borrows
+on-time odds from the neighbouring amounts) and two departure times (Monday 15:00 and Friday 18:00 sender local, in
 the week of 11 Jan 2027), it runs the real router, the learned hop models and the Monte
 Carlo simulation, and writes one JSON file per sending country to web/data/.
 
@@ -29,7 +30,8 @@ from remitroute.world import COUNTRIES, MTOS, Compliance
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web" / "data"
-AMOUNTS_USD = [200, 2000, 20000]
+AMOUNTS_USD = [100, 500, 2000, 5000, 20000, 100000]  # the page interpolates between these
+PRESETS_USD = [500, 2000, 20000]
 DEPARTS = {"mon": (date(2027, 1, 11), 15), "fri": (date(2027, 1, 15), 18)}
 GRID_H = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72, 96, 120, 168]
 LOG_WEEK_MONDAY = date(2026, 11, 30)  # Monday of the last full logged week
@@ -91,6 +93,8 @@ def main() -> None:
                                 round(h.amount_out, 2), h.ccy_out,
                                 round(fc.p50_min, 1) if fc else 0, round(fc.p90_min, 1) if fc else 0,
                                 round(fc.p_fail, 4) if fc else 0,
+                                h.edge.fixed_fee_usd, h.edge.pct_fee,
+                                h.edge.max_amount_usd if h.edge.max_amount_usd < 1e18 else None,
                             ])
                         routes.append(dict(
                             rails=p.route.rails, cost=round(p.route.cost_usd, 2), pct=round(p.route.cost_pct, 2),
@@ -109,7 +113,9 @@ def main() -> None:
 
     nodes = {nid: node_view(g, nid) for nid in g.nodes}
     meta = dict(
-        grid_h=GRID_H, amounts_usd=AMOUNTS_USD,
+        grid_h=GRID_H, amounts_usd=AMOUNTS_USD, presets_usd=PRESETS_USD,
+        usd_per_unit={k: v for k, v in g.usd_per_unit.items()},
+        caps={c.code: c.outbound_cap_usd for c in COUNTRIES.values() if c.outbound_cap_usd},
         departs={k: f"{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][v[0].weekday()]} {v[0]:%d %b %Y}, {v[1]}:00"
                  for k, v in DEPARTS.items()},
         countries={c.code: dict(name=c.name, ccy=c.currency, lat=c.lat, lon=c.lon, hub=c.hub, tz=c.tz,
