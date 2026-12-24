@@ -5,3 +5,6 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /healthz
+    envVars:
+      - key: LLM_API_KEY  # for /v1/assistant; Render asks for the value, it is never stored here
+        sync: false
