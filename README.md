@@ -113,8 +113,9 @@ seconds per real second). Interactive docs at `/docs`.
 
 ## Web demo
 
-`web/` is a static page over precomputed engine output (240 corridors x 3 amounts x 2
-departure times; `python scripts/build_web_data.py` rebuilds it). `python -m http.server -d web`
+`web/` is a static page over precomputed engine output (240 corridors x 6 amounts x 2
+departure times; `python scripts/build_web_data.py` rebuilds it). Type any amount: the page
+reprices every fee and FX step exactly and drops routes whose limits the amount breaks. `python -m http.server -d web`
 and open http://localhost:8000: routes on a world map, on-time odds against a deadline, and
 a hop-by-hop tracker.
 
