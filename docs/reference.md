@@ -135,6 +135,9 @@ environment variables: `LLM_API_KEY`, and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` bec
 the standard size limit. Only quotes and the assistant are routed there: transfers need a database
 that outlives a request.
 
+Settings only reach new deployments, so redeploy after changing one. `/healthz` then answers
+`"assistant": true` when the key is in place.
+
 **Render (everything).** `render.yaml` runs the Docker image, with the page at `/` and the API docs at
 `/docs`. A free instance sleeps when idle and loses its transfer database on restart.
 
