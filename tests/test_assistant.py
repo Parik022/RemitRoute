@@ -23,6 +23,7 @@ from remitroute.assistant import Assistant, LLMClient, LLMError, LLMNotConfigure
 from remitroute.assistant.grounding import ungrounded  # noqa: E402
 from remitroute.assistant.prompt import system_prompt  # noqa: E402
 from remitroute.assistant.tools import ToolBox  # noqa: E402
+from remitroute.limits import Limits  # noqa: E402
 
 NOW = datetime(2026, 12, 9, 14, 0, tzinfo=timezone.utc)  # Wednesday
 CALL = dict(origin="US", origin_words="the US", destination="JP", destination_words="Japan", amount=2000, currency="USD", deadline_hours=24)
@@ -253,9 +254,23 @@ def test_no_key(monkeypatch):
 
 # --- HTTP
 
+@pytest.fixture(autouse=True)
+def fresh_limits(monkeypatch):
+    monkeypatch.setattr(service, "ASK_LIMITS", Limits())
+
+
+def fake_client(make):
+    """Stands in for LLMClient; `make` builds the model behind each one."""
+    def build(model="first", **_):
+        c = make()
+        c.model = model
+        return c
+    return build
+
+
 def test_endpoint(monkeypatch):
     http = TestClient(service.app)
-    monkeypatch.setattr("remitroute.assistant.LLMClient", lambda: Script(call(**CALL), good_answer))
+    monkeypatch.setattr("remitroute.assistant.LLMClient", fake_client(lambda: Script(call(**CALL), good_answer)))
     r = http.post("/v1/assistant", json=dict(messages=ASK)).json()
     assert r["source"] == "model" and r["quote"]["routes"] and r["reply"].startswith("Use ")
     for bad in ([], [dict(role="assistant", content="x")], [dict(role="system", content="x")],
@@ -263,13 +278,40 @@ def test_endpoint(monkeypatch):
         assert http.post("/v1/assistant", json=dict(messages=bad)).status_code == 422
 
 
+class Down:
+    def chat(self, *_):
+        raise LLMError("quota exceeded for project 12345")
+
+
 def test_provider_errors_stay_private(monkeypatch):
-    class Down:
-        def chat(self, *_):
-            raise LLMError("quota exceeded for project 12345")
-    monkeypatch.setattr("remitroute.assistant.LLMClient", Down)
+    monkeypatch.setattr("remitroute.assistant.LLMClient", fake_client(Down))
     r = TestClient(service.app).post("/v1/assistant", json=dict(messages=ASK))
     assert r.status_code == 502 and "12345" not in r.text
+
+
+def test_second_model_takes_over(monkeypatch):
+    models = [Down(), Script(call(**CALL), good_answer)]
+    monkeypatch.setattr("remitroute.assistant.LLMClient", fake_client(lambda: models.pop(0)))
+    r = TestClient(service.app).post("/v1/assistant", json=dict(messages=ASK))
+    assert r.status_code == 200 and r.json()["model"] == service.FALLBACK_MODEL
+
+
+def test_visitors_are_limited(monkeypatch):
+    monkeypatch.setattr("remitroute.assistant.LLMClient", fake_client(lambda: Script("Which country is it from?")))
+    http = TestClient(service.app)
+    codes = [http.post("/v1/assistant", json=dict(messages=ASK), headers={"x-real-ip": str(i)}) for i in range(7)]
+    assert [r.status_code for r in codes] == [200] * 6 + [429]  # a forged address does not help
+    assert 0 < int(codes[-1].headers["retry-after"]) <= 60
+    monkeypatch.setenv("VERCEL", "1")  # where the platform sets the header
+    assert http.post("/v1/assistant", json=dict(messages=ASK), headers={"x-real-ip": "9.9.9.9"}).status_code == 200
+
+
+def test_limits():
+    lim = Limits(per_visitor=2, visitor_window=60, per_day=3)
+    assert [lim.wait("a", t) for t in (0, 10, 20)] == [0, 0, 40]
+    assert lim.wait("a", 61) == 0  # the first one has aged out
+    assert lim.wait("b", 62) == 86_400 - 62  # the day's total is used up for everyone
+    assert lim.wait("b", 86_401) == 0
 
 
 # --- the evaluation's own scoring
