@@ -99,7 +99,7 @@ remitroute-api     # web page and API on localhost:8000
 pytest -q          # the tests
 ```
 
-The live demo is the routing page only; the assistant runs from the command line or the API
+The assistant is on the [live demo](https://remitroute-gamma.vercel.app/#ask), the command line and the API
 (`POST /v1/assistant`). It uses Gemini by default. For another provider with an OpenAI-compatible API, set `LLM_BASE_URL` and `LLM_MODEL`.
 
 ## Built with

@@ -20,7 +20,6 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 from .features import build_features
 
@@ -108,6 +107,8 @@ def run(data: Path, out: Path, report: Path) -> dict:
         err = np.abs(np.expm1(q) - lat_t)
         return dict(mae_min=float(err.mean()), median_abs_err_min=float(np.median(err)),
                     mae_in_outage_min=float(err[outage_t].mean()), pinball_log=pinball(yt, q, 0.5))
+
+    from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score  # only training installs it
 
     pf_t = pred("fail", te)
     prior_fail = 1 - df.prior_success.to_numpy()[te]

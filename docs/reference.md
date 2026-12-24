@@ -129,9 +129,17 @@ the engine's re-route, and switch partners off to see the pick change.
 
 ## Put it online
 
-- Page only: point any static host at the `web/` folder (Vercel: Root Directory `web`, no build step).
-- Page and API: `render.yaml` runs the Docker image on Render. The page is at `/`, the API docs at `/docs`.
-  A free instance sleeps when idle and loses its transfer database on restart.
+**Vercel (page and assistant).** `vercel.json` serves `web/` as static files and runs the API in
+`api/index.py` as one function. In the project settings, leave Root Directory empty and add two
+environment variables: `LLM_API_KEY`, and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` because the engine is over
+the standard size limit. Only quotes and the assistant are routed there: transfers need a database
+that outlives a request.
+
+**Render (everything).** `render.yaml` runs the Docker image, with the page at `/` and the API docs at
+`/docs`. A free instance sleeps when idle and loses its transfer database on restart.
+
+**Any static host (page only).** Point it at `web/`. The page hides the assistant when there is no API
+behind it.
 
 ## Rebuild everything
 
