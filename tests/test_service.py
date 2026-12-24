@@ -1,9 +1,11 @@
 """HTTP API (needs the trained models in models/, which are committed)."""
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
 
+os.environ["REMITROUTE_DB"] = str(Path(tempfile.mkdtemp()) / "test.db")
 os.environ["REMITROUTE_SPEED"] = "1e9"  # replay instantly
 pytest.importorskip("fastapi")
 if not (Path(__file__).resolve().parents[1] / "models" / "hop_q90.txt").exists():
@@ -49,3 +51,30 @@ def test_transfer_lifecycle_and_events():
     assert client.get("/v1/transfers/nope").status_code == 404
     m = client.get("/metrics").json()
     assert m["transfers"] >= 1 and m["quotes"] >= 1
+
+
+def test_idempotent_retry_creates_one_transfer():
+    from concurrent.futures import ThreadPoolExecutor
+    before = client.get("/metrics").json()["transfers"]
+    h = {"Idempotency-Key": "order-1"}
+    with ThreadPoolExecutor(8) as ex:
+        rs = list(ex.map(lambda _: client.post("/v1/transfers", json=Q, headers=h), range(16)))
+    assert len({r.json()["id"] for r in rs}) == 1
+    assert sorted(r.status_code for r in rs) == [200] * 15 + [201]
+    assert client.get("/metrics").json()["transfers"] == before + 1
+    assert client.post("/v1/transfers", json=Q | {"amount": 2001}, headers=h).status_code == 409
+
+
+def test_transfer_survives_a_new_process():
+    t = client.post("/v1/transfers", json=Q).json()
+    fresh = service.Engine()  # what a restarted server, or another worker, sees
+    assert fresh.transfer(t["id"]).view()["result"] == client.get(f"/v1/transfers/{t['id']}").json()["result"]
+    fresh.sync_health()
+    assert fresh.health._extra
+
+
+def test_ledger_reconciles():
+    t = client.post("/v1/transfers", json=Q | {"destination": "MX"}).json()
+    rows = client.get(f"/v1/transfers/{t['id']}/ledger").json()
+    assert rows and all(isinstance(r["amount"], int) for r in rows)
+    assert client.get("/v1/ledger/check").json()["ok"]

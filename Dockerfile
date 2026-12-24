@@ -13,8 +13,8 @@ COPY data/fx ./data/fx
 COPY data/rpw ./data/rpw
 COPY models ./models
 
-RUN useradd --create-home app
+RUN useradd --create-home app && mkdir -p var && chown app var
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
-CMD ["uvicorn", "remitroute.service:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "remitroute.service:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

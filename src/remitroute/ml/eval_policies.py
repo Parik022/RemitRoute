@@ -22,13 +22,17 @@ Ablations (each removes one piece from remitroute or mc_90)
   mc_90_no_conformal   raw quantile model, no CQR offset
   mc_90_failover       mc_90 + failover, no bandit
   mc_90_bandit         mc_90 + bandit, no failover
+  fastest_failover     always the fastest route, but with the same failover and refunds
+  no_refund_retry      remitroute, but money stuck inside a failed operator is not pulled back
 """
 from __future__ import annotations
 
 import argparse
 import json
 import time as _time
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, time, timedelta, timezone
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -47,7 +51,7 @@ from .predictor import HopPredictor
 
 DEADLINES_H = [1, 3, 8, 24, 48]
 MAIN = ["static_deadline", "fastest", "ml_p50", "mc_90", "remitroute", "oracle"]
-ABLATIONS = ["mc_90_no_health", "mc_90_no_conformal", "mc_90_failover", "mc_90_bandit"]
+ABLATIONS = ["mc_90_no_health", "mc_90_no_conformal", "mc_90_failover", "mc_90_bandit", "no_refund_retry", "fastest_failover"]
 
 
 def _p50_arrival(p, depart):
@@ -62,7 +66,7 @@ def _p50_arrival(p, depart):
 
 
 def run(data: Path, n: int, seed: int, sim_start: date, sim_days: int, test_from: date, test_days: int,
-        mc_samples: int = 400, ablations: bool = True, log_every: int = 100):
+        mc_samples: int = 400, ablations: bool = True, log_every: int = 100, shard: int = 0, shards: int = 1):
     hops = pd.read_parquet(data / "hops.parquet")
     health = HealthTracker(hops)
     pred = HopPredictor(health=health)
@@ -84,6 +88,8 @@ def run(data: Path, n: int, seed: int, sim_start: date, sim_days: int, test_from
     reqs.sort(key=lambda x: x[0].created)  # time order: the bandit only looks backwards
     rows, t_start = [], _time.time()
     for i, (req, deadline_h) in enumerate(reqs):
+        if i % shards != shard:  # requests are independent: seeds depend only on i
+            continue
         deadline = req.created + timedelta(hours=deadline_h)
         day = req.created.date()
         g = base.with_rates(fx.rates_on(min(day, date(2026, 12, 11))))
@@ -114,15 +120,16 @@ def run(data: Path, n: int, seed: int, sim_start: date, sim_days: int, test_from
             plans |= {"mc_90_no_health": (pick_chance_constrained(p_nh, 0.9).route, 0),
                       "mc_90_no_conformal": (pick_chance_constrained(p_nc, 0.9).route, 0),
                       "mc_90_failover": (mc, 2),
-                      "mc_90_bandit": (mcb, 0)}
+                      "mc_90_bandit": (mcb, 0), "no_refund_retry": (mcb, 2, False),
+                      "fastest_failover": (pick(cands, "fastest"), 2)}
         exec_seed = 10_000 + i
         cache = {}
 
-        def run_plan(r, fo):
-            key = (tuple(h.edge.id for h in r.hops), fo)
+        def run_plan(r, fo, refund=True):
+            key = (tuple(h.edge.id for h in r.hops), fo, refund)
             if key not in cache:
                 cache[key] = execute(g, hw, r, req.created, req.amount_usd, exec_seed,
-                                     req.origin, req.destination, rules, max_failovers=fo)
+                                     req.origin, req.destination, rules, max_failovers=fo, refund_retry=refund)
             return cache[key]
 
         # oracle: cheapest candidate that, under this seed, actually arrives on time
@@ -132,8 +139,8 @@ def run(data: Path, n: int, seed: int, sim_start: date, sim_days: int, test_from
         oracle = (min(on_time, key=lambda rx: rx[0].cost_usd) if on_time
                   else min(delivered, key=lambda rx: rx[1].end) if delivered else outs[0])[0]
         plans["oracle"] = (oracle, 0)
-        for name, (r, fo) in plans.items():
-            x = run_plan(r, fo)
+        for name, (r, *how) in plans.items():
+            x = run_plan(r, *how)
             realised = (r.send_usd - g.to_usd(x.received, x.recv_ccy)) if x.delivered else np.nan
             rows.append(dict(request=i, policy=name, created=req.created, deadline_h=deadline_h,
                              amount_usd=req.amount_usd, corridor=f"{req.origin}-{req.destination}",
@@ -206,6 +213,7 @@ def main(argv=None):
     p.add_argument("--n", type=int, default=1500)
     p.add_argument("--seed", type=int, default=321)
     p.add_argument("--mc", type=int, default=400)
+    p.add_argument("--jobs", type=int, default=1, help="parallel processes; results do not depend on it")
     p.add_argument("--no-ablations", action="store_true")
     p.add_argument("--report", default="reports")
     p.add_argument("--render-only", action="store_true", help="re-render the report from policy_eval.json")
@@ -215,8 +223,13 @@ def main(argv=None):
         (Path(a.report) / "policy_eval.md").write_text(render(d["policies"], d["meta"]))
         return
     t = _time.time()
-    df = run(Path(a.data), a.n, a.seed, date(2025, 12, 12), 365, date(2026, 10, 12), 60,
-             mc_samples=a.mc, ablations=not a.no_ablations)
+    args = (Path(a.data), a.n, a.seed, date(2025, 12, 12), 365, date(2026, 10, 12), 60, a.mc, not a.no_ablations, 100)
+    if a.jobs > 1:
+        with ProcessPoolExecutor(a.jobs, mp_context=get_context("spawn")) as ex:
+            parts = [ex.submit(run, *args, k, a.jobs) for k in range(a.jobs)]
+            df = pd.concat([p.result() for p in parts]).sort_values("request", kind="stable", ignore_index=True)
+    else:
+        df = run(*args)
     s = summarise(df)
     meta = dict(requests=int(df.request.nunique()), seconds=_time.time() - t, mc_samples=a.mc)
     rep = Path(a.report)

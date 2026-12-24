@@ -46,10 +46,14 @@ country pair.
    operator, with the failure model's forecast as its prior, is updated from hops that
    just finished; each Monte Carlo path draws its own failure rate from it. When a hop
    does fail, the money comes back to the hop's source and the router searches again from
-   there, without that operator.
+   there, without that operator. Money stuck inside the failed operator is refunded to the
+   sender's bank first.
 7. **A service.** FastAPI with quotes (routes, risk, recommended pick and SHAP reasons per
    hop), transfers that run in the simulated world, and live hop events over
    Server-Sent Events. 43 ms p50 per full quote; tests, CI and a Docker image.
+8. **Money safety.** A double-entry, append-only ledger in integer minor units, idempotency
+   keys so a retry never sends twice, and one database transaction per transfer, so a killed
+   server resumes every transfer where it was.
 
 ## What the evaluation says
 
@@ -60,33 +64,39 @@ the same candidates and is executed in the same simulated world with the same se
 |---|---|---|---|
 | deadline routing on advertised SLAs | 74.8% | 3.7% | $13.68 |
 | always the fastest route | 84.5% | 4.9% | $18.57 |
+| always the fastest route, with our failover | 87.2% | 0.4% | $18.57 |
 | Monte Carlo, 90% chance constraint | 84.5% | 3.9% | $15.85 |
-| RemitRoute (+ bandit + failover) | 85.3% | 2.6% | $15.82 |
+| RemitRoute (+ bandit + failover) | 86.3% | 0.4% | $15.82 |
 | oracle | 86.9% | 2.0% | $14.47 |
 
-The headline: **as punctual as always buying the fastest route, at 15% lower cost, with
-half the failures**, and 10.5 points more punctual than planning on advertised times.
+The headline: **86% on time and 1 failure in 260 transfers, for 15% less than always buying the
+fastest route**, and 11.5 points more punctual than planning on advertised times.
 
 The ablations were the most useful part, because they say what not to claim:
 
-* **Monte Carlo over learned distributions is the big win** (+9.7 points over deadline
-  routing). It knows that a SWIFT wire that "takes 4 hours" lands after the Tokyo cut-off a
-  third of the time.
-* **Failover adds a real +0.7 points** (95% interval +0.4 to +1.0) and cuts failures from
-  3.9% to 2.6%.
+* **Monte Carlo over learned distributions is the big win on punctuality** (+9.7 points over
+  deadline routing on advertised times).
+* **Failover is what stops failures, for any policy.** It takes failures from 3.9% to 0.4% and
+  adds 1.7 points on time. Give "always fastest" the same failover and it reaches 87.2%, 0.9
+  points above RemitRoute, at 17% higher cost. So the honest claim for the router is cost,
+  not reliability.
+* **Looking at the failures paid off.** The first failover left 2.6% failing. Most were money
+  sitting inside an operator's own pool, which only that operator can move. Reversing the
+  transfer to the sender's bank and retrying brought it to 0.4%. The reversal is assumed to
+  take an hour; at 24 hours on-time drops to 85.5% and failures do not rise.
 * **The bandit and the live-health features add +0.2 to +0.3 each, within noise.** In this
   world outages are short (median 90 minutes) and rare, so a fast-moving posterior rarely
   changes the pick. SHAP shows health features drive the failure model during outages
   (80% of its explanation), so they matter for *predicting* failure; they just do not
   change many *decisions*.
-* **The oracle gap is mostly cost**, not punctuality: it is on time 1.6 points more often
+* **The oracle gap is mostly cost**, not punctuality: it is on time 0.5 points more often
   but $1.35 cheaper, because it knows which cheap routes will happen to get through.
 
 ## What I would do next
 
 * Off-policy evaluation of new policies on the logged data (the simulator already records
   the logging policy's propensities).
-* Redis for transfer state and health windows, so the service scales past one process.
+* Postgres in place of SQLite, so the service scales past one machine.
 * Learn the slowdown side of outages in the bandit too, not only failures.
 * Calibrate the simulator against any real hop-level data a partner could share.
 

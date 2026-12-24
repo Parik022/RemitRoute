@@ -14,6 +14,7 @@ the demo shows a normal week (no outage in progress).
 from __future__ import annotations
 
 import json
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,11 +22,13 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from remitroute.failover import next_plan
 from remitroute.fx import FxHistory
 from remitroute.graph import build_world_graph
 from remitroute.ml.features import HealthTracker
 from remitroute.ml.predictor import HopPredictor
 from remitroute.risk import candidate_routes, profile_routes, simulate_route
+from remitroute.simulator import health_key
 from remitroute.world import COUNTRIES, MTOS, Compliance
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +56,38 @@ def node_view(g, nid: str) -> list:
     return [nid, n.kind, n.country or "", n.label]
 
 
-def main() -> None:
+def hop_row(g, h, depart, fc=None) -> list:
+    mins = [round((t - depart).total_seconds() / 60, 1) for t in (h.ready, h.start, h.arrive)]
+    return [h.edge.src, h.edge.dst, h.edge.kind, h.edge.provider, *mins,
+            round(g.to_usd(h.fee, h.ccy_in), 2), round(h.fx_rate, 6) if h.fx_rate else None,
+            round(h.amount_out, 2), h.ccy_out,
+            round(fc.p50_min, 1) if fc else 0, round(fc.p90_min, 1) if fc else 0,
+            round(fc.p_fail, 4) if fc else 0,
+            h.edge.fixed_fee_usd, h.edge.pct_fee,
+            h.edge.max_amount_usd if h.edge.max_amount_usd < 1e18 else None]
+
+
+def reroutes(g, o, d, r, amount, depart, rules, alts: list) -> list[int]:
+    """For each hop: which entry of `alts` the engine continues with if that hop fails at its
+    planned end (-1: nothing left to try). An entry is [refund minutes or None, hop rows]."""
+    out = []
+    for h in r.hops:
+        if h.edge.kind in OWN:
+            continue
+        new, back = next_plan(g, o, d, h.edge.src, h.amount_in, h.arrive, rules, r.send_usd,
+                              {health_key(g, h.edge)}, f"BANK1:{o}", amount)
+        if new is None:
+            out.append(-1)
+            continue
+        alt = [None if back is None else round((back - depart).total_seconds() / 60, 1),
+               [hop_row(g, x, depart) for x in new.hops if x.edge.kind not in OWN]]
+        if alt not in alts:
+            alts.append(alt)
+        out.append(alts.index(alt))
+    return out
+
+
+def main(only: list[str]) -> None:
     hops = pd.read_parquet(ROOT / "data" / "sim" / "hops.parquet")
     pred = DemoPredictor(health=HealthTracker(hops))
     fx = FxHistory()
@@ -63,6 +97,9 @@ def main() -> None:
     rules = Compliance(kyc_tier=2)
     total = 0
     for o in COUNTRIES:
+        if only and o not in only:
+            total += (len(COUNTRIES) - 1) * len(AMOUNTS_USD) * len(DEPARTS)  # keep the seeds
+            continue
         per_origin = {}
         oz = ZoneInfo(COUNTRIES[o].tz)
         for d in COUNTRIES:
@@ -75,7 +112,7 @@ def main() -> None:
                     cands = candidate_routes(g, o, d, amount, depart, rules, pred)
                     profiles = profile_routes(g, cands, depart, pred, None, n=600, seed=total)
                     rng = np.random.default_rng(total)
-                    routes = []
+                    routes, alts = [], []
                     for p in profiles:
                         t, ok = simulate_route(p.route, p.forecasts, depart, 1500, rng)
                         cdf = [round(float(np.mean(ok & (t <= h * 60))), 3) for h in GRID_H]
@@ -83,19 +120,7 @@ def main() -> None:
                         for h, fc in zip(p.route.hops, p.forecasts):
                             if h.edge.kind in OWN:
                                 continue
-                            hop_rows.append([
-                                h.edge.src, h.edge.dst, h.edge.kind, h.edge.provider,
-                                round((h.ready - depart).total_seconds() / 60, 1),
-                                round((h.start - depart).total_seconds() / 60, 1),
-                                round((h.arrive - depart).total_seconds() / 60, 1),
-                                round(g.to_usd(h.fee, h.ccy_in), 2),
-                                round(h.fx_rate, 6) if h.fx_rate else None,
-                                round(h.amount_out, 2), h.ccy_out,
-                                round(fc.p50_min, 1) if fc else 0, round(fc.p90_min, 1) if fc else 0,
-                                round(fc.p_fail, 4) if fc else 0,
-                                h.edge.fixed_fee_usd, h.edge.pct_fee,
-                                h.edge.max_amount_usd if h.edge.max_amount_usd < 1e18 else None,
-                            ])
+                            hop_rows.append(hop_row(g, h, depart, fc))
                         routes.append(dict(
                             rails=p.route.rails, cost=round(p.route.cost_usd, 2), pct=round(p.route.cost_pct, 2),
                             recv=round(p.route.received, 2), ccy=p.route.recv_ccy,
@@ -103,10 +128,10 @@ def main() -> None:
                             ps=round(p.p_success, 3),
                             p50=round((p.arrival_p50 - depart).total_seconds() / 60, 1) if p.arrival_p50 else None,
                             p90=round((p.arrival_p90 - depart).total_seconds() / 60, 1) if p.arrival_p90 else None,
-                            cdf=cdf, hops=hop_rows))
+                            cdf=cdf, hops=hop_rows, alt=reroutes(g, o, d, p.route, amount, depart, rules, alts)))
                     routes.sort(key=lambda r: r["cost"])
                     per_origin[f"{d}|{amt_usd}|{dk}"] = dict(
-                        amount=round(amount, 2), depart=depart.isoformat(), routes=routes)
+                        amount=round(amount, 2), depart=depart.isoformat(), routes=routes, alts=alts)
                     total += 1
         (OUT / f"{o}.json").write_text(json.dumps(per_origin, separators=(",", ":")))
         print(o, "done", total, flush=True)
@@ -128,4 +153,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])  # optional sender countries, to split the work across processes
