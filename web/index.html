@@ -58,7 +58,7 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px
 .stops button b{display:block;font-size:16px}
 .stops button.on{background:var(--ink);color:#fff}
 .stops button.done{background:var(--mint)}.stops button.bad{background:var(--pink)}
-.act{min-height:64px;display:grid;place-items:center;margin-top:4px}
+.act{min-height:56px;display:grid;place-items:center;margin-top:4px}
 #brk{margin:0;justify-self:center;min-height:50px;background:var(--pink);color:var(--ink);font-size:16px;padding:0 24px}
 .race{background:var(--blue);color:#fff;padding-block:clamp(40px,6vw,76px)}
 .race p{max-width:62ch;margin:0 0 20px;font-size:17px}
@@ -124,7 +124,7 @@ footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;bor
 </div></section>
 <section class="race" id="race"><div class="wrap">
  <h2>Race the routes</h2>
- <p>Every dot is one simulated transfer; those past the end failed or took over a week. Drag the pink handle to move your deadline, and switch a partner off to see what we would pick without it.</p>
+ <p>One dot, one simulated transfer.</p>
  <div class="sw" id="sw" role="group" aria-label="Partners in use"></div>
  <div class="lane head"><span>Your deadline</span><div class="tk"><input id="dl" type="range" min="0" max="16" step="1" aria-label="Deadline"><div class="ticks" id="ticks"></div></div><span></span></div>
  <div id="lanes"></div>
@@ -136,9 +136,9 @@ footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;bor
  <div class="fig"><span>Always the fastest route</span><div class="bar" style="width:100%"><b>4.9%</b></div><div class="bar" style="width:84.5%"><b>84.5%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
  <div class="fig"><span>Fastest, with our re-routing</span><div class="tiny"><div class="bar"></div><b>0.4%</b></div><div class="bar" style="width:87.2%"><b>87.2%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
  <div class="fig us"><span>RemitRoute</span><div class="tiny"><div class="bar"></div><b>0.4%</b></div><div class="bar" style="width:86.3%"><b>86.3%</b></div><div class="bar" style="width:85.2%"><b>$15.82</b></div></div>
- <p>From 2,877 test transfers with deadlines, run on simulated delays and outages. Re-routing is what stops the failures, choosing the route is what saves the money. Refunds are assumed to take an hour.</p>
+ <p>2,877 simulated transfers.</p>
 </div></section>
-<footer><div class="wrap">Demo with simulated delays and fictional partners. Fees from World Bank RPW 2025, exchange rates from the Federal Reserve, 11 Dec 2026.</div></footer>
+<footer><div class="wrap">Demo. Delays, refunds and partners are simulated. Fees: World Bank, 2025. Rates: Federal Reserve, 11 Dec 2026.</div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <script>
@@ -251,12 +251,11 @@ function render() {
   $("sw").innerHTML = PARTNERS.map(p => `<button type="button" data-p="${p}" aria-pressed="${!S.off.includes(p)}">${p}</button>`).join("");
   if (!r) {
     shown = 0; $("recv").textContent = "No route";
-    $("why").textContent = S.off.length && scen.all?.length ? "Every partner that could carry this is switched off. Turn one back on below." : scen.blocked || "This amount breaks a limit on every route.";
+    $("why").textContent = S.off.length && scen.all?.length ? "Every partner for this is switched off." : scen.blocked || "This amount breaks a limit on every route.";
   } else {
     countTo(r.recv, r.ccy);
     const p = Math.floor(onTime(r) * 100 + 1e-6), pick = pickRoute(scen.routes);
-    $("why").textContent = `${rname(r)} costs ${usd(r.cost)} and lands within ${dueText(S.dl)} ${p}% of the time.` +
-      (r !== pick ? " This is your choice, not our pick." : onTime(r) < CONF ? " Nothing reaches 90%, so this is the safest one." : "");
+    $("why").textContent = `${rname(r)}, ${usd(r.cost)}, on time ${p}%` + (r === pick && onTime(r) < CONF ? " (safest available)" : "");
   }
   trip(); lanes(); paint();
 }
@@ -355,7 +354,7 @@ function trip() {
   $("tripName").textContent = detour ? (detour.ok ? "Re-routed by " + rname(detour) : "Refunded") : r ? rname(r) : "No route to follow"; $("bubble").hidden = !r || at === 0;
   if (!r) { $("stops").innerHTML = ""; $("clock").textContent = ""; return; }
   const h = r.hops[i], f = at >= 1 ? 1 : at * n - i, t = h[5] + f * (h[6] - h[5]), done = at >= 1;
-  $("clock").textContent = done ? `Planned arrival after ${dur(h[6])}` : at ? `${dur(t)} in` : "Drag to follow the money";
+  $("clock").textContent = done ? `Planned arrival after ${dur(h[6])}` : at ? `${dur(t)} in` : "";
   $("bT").textContent = done ? `${money(r.recv, r.ccy)} ${detour && !detour.ok ? "refunded" : "landed"}` : h.bad != null ? `${partner(h) || short(h[2])} failed` : short(h[2]); $("bS").textContent = done ? `Planned time ${dur(h[6])}` : h.bad != null ? "Finding another way" : h[2] === "Refund" ? "Back to your bank, fees returned" : `${dur(t)} in, fee ${usd(h[7])}`;
   $("stops").style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
   $("stops").innerHTML = r.hops.map((x, k) => `<button type="button" data-k="${k}" class="${x.bad != null ? "bad" : done || k < i ? "done" : at && k === i ? "on" : ""}"><b>${esc(short(x[2]))}${x.bad != null ? " failed" : ""}</b>${x.bad != null ? "fee returned" : `to ${esc((META.nodes[x[1]]?.[3] ?? x[1]).replace(/ pool$/, ""))}, fee ${esc(usd(x[7]))}`}${x[5] - x[4] >= 1 ? `, waits ${esc(dur(x[5] - x[4]))} for opening hours` : ""}</button>`).join("");
@@ -400,10 +399,10 @@ $("brk").onclick = () => {
   if (moved) hops.push([h[0], bank, "Refund", h[3], h[6], h[6], ok ? plan[0] : h[6] + 60, 0, null, local, home]);
   hops.push(...rest);
   detour = {...r, hops, ok, recv: ok ? amt : local, ccy: ok ? r.ccy : home, rails: rest.map(x => x[2])};
-  const cost = ok ? S.usd - amt * upu[r.ccy] : 0, how = moved ? "We pulled your money back to your bank, then sent it" : h[0] === bank ? "Your money had not left your bank, so we sent it" : "We sent your money on from where it was";
+  const cost = ok ? S.usd - amt * upu[r.ccy] : 0;
   countTo(detour.recv, detour.ccy);
-  $("why").textContent = ok ? `${who} failed. ${how} by ${rname(detour)}. It costs ${usd(cost)} and is planned to land after ${dur(hops.at(-1)[6])}.`
-    : `${who} failed. ${off ? "The next best route uses a partner you switched off" : "No other route can take this transfer"}, so your money is back in your bank in full.`;
+  $("why").textContent = ok ? `${who} failed. ${moved ? "Refunded, then sent" : "Sent"} by ${rname(detour)}, ${usd(cost)}, planned ${dur(hops.at(-1)[6])}.`
+    : `${who} failed. ${off ? "The next route uses a partner you switched off" : "No other route left"}. Refunded in full.`;
   at = i / hops.length; play();
 };
 $("scrub").oninput = e => { stop(); goTo(e.target.value / 1000); };
@@ -464,7 +463,7 @@ $("amtIn").onblur = () => controls();
     $("ticks").innerHTML = [[0, "15 min"], [2, "1 h"], [6, "6 h"], [10, "1 day"], [13, "3 days"], [16, "1 week"]].map(([i, t]) => `<span style="left:calc(16px + (100% - 32px)*${i / 16})">${t}</span>`).join("");
     size = Math.min(cv.clientWidth, cv.clientHeight);
     await refresh();
-    $("tip").textContent = "Drag to spin. Tap a dot to send there. Then send it, and try breaking it.";
+    $("tip").textContent = "";
   } catch (e) { $("tip").textContent = "Could not load the routes. Reload to try again."; console.error(e); }
 })();
 }

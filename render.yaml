@@ -1,0 +1,7 @@
+# Render blueprint: the demo page at /, the API under /v1, interactive docs at /docs.
+services:
+  - type: web
+    name: remitroute
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
