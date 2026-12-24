@@ -4,231 +4,137 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RemitRoute demo</title>
-<meta name="claude:search" content="A startup-style landing page and live demo for a cross-border money transfer router. Type an amount, pick two countries and a deadline in a quote card, see what the receiver gets and the odds of arriving on time, watch routes glow on a world map, compare them in a bento grid and play a hop-by-hop tracker. Deep navy page with sky blue and hot pink accents, like a modern fintech app site.">
+<meta name="claude:search" content="An interactive money transfer route finder. Fill in a sentence with an amount, two countries and a deadline, spin a globe and tap a country to send there, watch the money fly hop by hop, race the routes against each other, and switch payment partners off to see the pick change. Bright yellow, blue and pink, like a playful fintech app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap">
 <style>
-:root{color-scheme:dark;
---sea:#0a2540;--deep:#071a2f;--tile:#0e2f50;--tile2:#123a61;--sky:#8fd3ff;--pink:#ff5c8a;--white:#ffffff;
---ink:#ffffff;--soft:#a9c3dd;--line:rgb(143 211 255/.16);--surface:var(--tile);--tint:var(--tile2);
---ok:#8fd3ff;--bad:#ffb3c6;--land:#14406b;--landHi:#2a6aa8}
-:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+:root,:root[data-theme]{color-scheme:light;--sun:#ffd43b;--ink:#1b1145;--blue:#2f3cff;--pink:#ff4f86;--mint:#b9f5e4;--white:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-html{scroll-padding-top:20px}
 [hidden]{display:none!important}
-body{background:var(--sea);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
-h1{font-weight:300;font-size:clamp(40px,6.4vw,84px);line-height:1;letter-spacing:-.035em;margin:0}
-h1 b{font-weight:700}
-h2{font-weight:300;font-size:clamp(30px,3.6vw,48px);line-height:1.05;letter-spacing:-.025em;margin:0 0 8px}
-h3{font-weight:600;font-size:18px;margin:0}
-a{color:inherit}
+body{background:var(--sun);color:var(--ink);font:500 16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
-nav{display:flex;align-items:center;gap:20px;padding-block:20px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;text-decoration:none;letter-spacing:-.02em}
-nav .links{margin-left:auto;display:flex;align-items:center;gap:22px;font-size:15px;color:var(--soft)}
-nav .links a{text-decoration:none}nav .links a:hover{color:var(--ink)}
-nav .pillbtn{color:var(--sea);background:var(--sky);padding:9px 16px;border-radius:999px;font-weight:700}
-nav .pillbtn:hover{color:var(--sea);filter:brightness(1.08)}
-@media(max-width:620px){nav .links a:not(.pillbtn){display:none}}
-.hero{position:relative;background:radial-gradient(1100px 520px at 85% -10%,#12406e 0%,transparent 70%),var(--sea)}
-.herogrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,430px);gap:clamp(28px,5vw,72px);align-items:center;padding-block:clamp(18px,4vw,48px) 8px}
-@media(max-width:940px){.herogrid{grid-template-columns:minmax(0,1fr)}}
-.tag{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--sky);border:1px solid var(--line);background:rgb(143 211 255/.07);padding:6px 12px 6px 8px;border-radius:999px;margin-bottom:22px}
-.tag i{width:8px;height:8px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px rgb(255 92 138/.25)}
-.sub{font-size:clamp(17px,1.6vw,20px);color:var(--soft);max-width:36ch;margin:22px 0 28px}
-.stats{display:flex;flex-wrap:wrap;gap:10px}
-.stats div{background:rgb(143 211 255/.08);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
-.stats b{display:block;font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.stats b em{font-style:normal;color:var(--pink)}
-.stats span{font-size:13px;color:var(--soft)}
-.card{--ink:#0a2540;--soft:#4f6683;--line:#dde6f1;--surface:#ffffff;--tint:#f1f6fc;--ok:#0b6bcb;--bad:#d42d61;
-background:#fff;color:var(--ink);border-radius:28px;padding:22px;box-shadow:0 30px 80px rgb(0 0 0/.45),0 0 0 1px rgb(255 255 255/.4) inset}
-.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.cardhead h3{font-size:17px}
-.live{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
-.live i{width:7px;height:7px;border-radius:50%;background:var(--pink)}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end}
-.field{display:flex;flex-direction:column;gap:6px}
-.field>label,.field>span{font-size:13px;color:var(--soft);font-weight:500}
-.card .field{margin-top:12px}
-select{min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--tint);font-size:16px;font-weight:600;color:var(--ink)}
-.swap{height:48px;border:1px solid var(--line);border-radius:14px;background:var(--tint);color:var(--ink);cursor:pointer;display:grid;place-items:center}
-.swap:hover{background:#e3edf8}
-.amtbox{display:flex;align-items:center;min-height:58px;border:1px solid var(--line);border-radius:16px;background:var(--tint);padding:0 16px;gap:8px}
-.amtbox:focus-within{border-color:var(--pink);box-shadow:0 0 0 4px rgb(255 92 138/.18)}
-.amtbox input{flex:1;border:0;background:transparent;font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--ink);outline:none}
-.amtbox b{font-size:14px;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
-.amtnote{font-size:13px;color:var(--soft)}.amtnote:empty{display:none}.amtnote.err{color:var(--bad)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer;font-size:14px;font-weight:600}
-.chips button:hover{border-color:var(--ink)}
-.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.result{margin-top:16px;border-radius:20px;background:var(--sea);color:#fff;padding:16px;--soft:#a9c3dd;--ink:#fff;--tint:rgb(143 211 255/.1);--ok:#8fd3ff;--bad:#ffb3c6}
-.recv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.recv span{color:var(--soft);font-size:14px}
-.recv .big{font-size:clamp(30px,3.6vw,40px);font-weight:700;letter-spacing:-.03em}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.facts div{background:var(--tint);border-radius:14px;padding:9px 11px}
-.facts span{display:block;font-size:12px;color:var(--soft)}
-.facts b{font-size:17px}
-.good{color:var(--ok)}.warn{color:var(--bad)}
-.via{font-size:14px;color:var(--soft);margin:0 0 12px}
-.via b{color:var(--ink);font-weight:600}
-.cta{width:100%;min-height:52px;border:0;border-radius:16px;background:var(--pink);color:#fff;font-weight:700;font-size:16px;cursor:pointer;transition:transform .2s,filter .2s}
-.cta:hover{filter:brightness(1.07);transform:translateY(-1px)}
-.mapwrap{position:relative;margin-top:clamp(12px,2vw,24px)}
-#map{display:block;width:100%;height:clamp(260px,min(46vh,48vw),520px)}
-.maplegend{position:absolute;left:max(5vw,16px);bottom:18px;display:flex;gap:16px;font-size:13px;color:var(--soft);flex-wrap:wrap}
-.maplegend span{display:flex;align-items:center;gap:6px}
-.maplegend i{width:18px;height:3px;border-radius:2px;background:var(--pink)}
-.maplegend i.o{background:none;border-top:2px dashed var(--sky);opacity:.6}
-.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
-section{padding-block:clamp(36px,5vw,72px)}
-.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
-.bento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.tile{background:var(--tile);border:1px solid var(--line);border-radius:28px;padding:clamp(18px,2vw,26px)}
-.tile.routes{grid-column:span 2}
-.tile.track{grid-column:1/-1}
-@media(max-width:900px){.bento{grid-template-columns:minmax(0,1fr)}.tile.routes,.tile.track{grid-column:auto}}
-.tilehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.tilehead p{margin:0;font-size:14px;color:var(--soft)}
-.rlist{display:flex;flex-direction:column;gap:8px}
-.route{display:grid;grid-template-columns:minmax(0,2.3fr) repeat(3,minmax(0,1fr));gap:12px;align-items:center;text-align:left;background:var(--tile2);border:1px solid transparent;border-radius:18px;padding:13px 16px;cursor:pointer;transition:border-color .2s,background .2s}
-.route:hover{border-color:var(--line)}
-.route[aria-pressed=true]{border-color:var(--pink);background:#173f68}
-.route .nm{font-weight:600}
-.route .rails{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.route .rails:empty{display:none}
-.pill{font-size:12px;padding:2px 9px;border-radius:999px;background:rgb(143 211 255/.12);color:var(--sky)}
-.pill.pick{background:var(--pink);color:#fff}
-.kv span{display:block;font-size:12px;color:var(--soft)}
-.kv b{font-size:16px;font-variant-numeric:tabular-nums}
-@media(max-width:700px){.route{grid-template-columns:repeat(3,minmax(0,1fr))}.route>div:first-child{grid-column:1/-1}}
-.hint{font-size:13px;color:var(--soft);margin:12px 0 0}
-#curve{width:100%;height:290px;display:block}
-.play{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--sky);color:var(--sea);font-weight:700;cursor:pointer}
-#clock{font-weight:600;color:var(--sky);margin-right:10px;font-variant-numeric:tabular-nums}
-.stepper{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-.st{position:relative;padding-right:14px}
-.st .ln{height:4px;background:var(--line);border-radius:2px;margin:14px 0 14px 36px;position:relative;overflow:hidden}
-.st .ln i{position:absolute;inset:0 100% 0 0;background:var(--sky);transition:right .3s}
-.st.done .ln i{right:0}
-.st:last-child .ln{visibility:hidden}
-.st .node{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;border:3px solid var(--line);background:var(--tile)}
-.st.done .node{background:var(--sky);border-color:var(--sky)}
-.st.live .node{border-color:var(--pink);box-shadow:0 0 0 7px rgb(255 92 138/.25)}
-.st h3{font-size:16px;margin:6px 0 2px}
-.st p{margin:0;font-size:14px;color:var(--soft)}
-.st .w{color:var(--bad);font-weight:500}
-@media(max-width:760px){.stepper{grid-auto-flow:row}.st{padding:0 0 18px 46px}.st .ln{display:none}.st h3{margin-top:4px}}
-.how{background:var(--deep)}
-.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:clamp(28px,4vw,48px)}
-.figs div{border-top:2px solid var(--line);padding-top:14px}
-.figs b{display:block;font-size:clamp(34px,4vw,52px);font-weight:300;letter-spacing:-.03em;line-height:1}
-.figs div:first-child b{color:var(--pink);font-weight:500}
-.figs span{color:var(--soft);font-size:14px}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-@media(max-width:820px){.steps,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.step{background:var(--tile);border:1px solid var(--line);border-radius:24px;padding:20px}
-.step svg{display:block;margin-bottom:14px}
-.step p{margin:6px 0 0;color:var(--soft);font-size:15px}
-.note{font-size:13px;color:var(--soft);margin-top:18px}
-footer{background:var(--deep);border-top:1px solid var(--line);padding-block:26px;font-size:13px;color:var(--soft)}
-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+button{cursor:pointer}
+a{color:inherit}
+h1,h2,.big,.say,.fig b{font-family:Unbounded,Onest,sans-serif}
+h1{font-size:16px;font-weight:500;margin:0 0 18px;line-height:1.4}
+h2{font-size:clamp(28px,4vw,50px);line-height:1.08;font-weight:800;margin:0 0 12px;letter-spacing:-.02em}
+:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:max(4vw,16px)}
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:18px;font-weight:600}
+.brand{font:800 20px Unbounded,Onest,sans-serif;text-decoration:none;letter-spacing:-.03em}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(16px,3vw,48px);align-items:center;padding-bottom:36px}
+.say{font-weight:700;font-size:clamp(25px,2.9vw,40px);line-height:1.62;letter-spacing:-.03em}
+.say input,.say select{font:inherit;letter-spacing:inherit;border:0;border-bottom:4px solid var(--ink);border-radius:12px 12px 0 0;background:#ffffff8c;padding:0 .22em;height:1.32em;line-height:1.2;max-width:100%}
+.say select{appearance:none;field-sizing:content;cursor:pointer}
+.say input:hover,.say select:hover,.say input:focus,.say select:focus{background:#fff}
+.say .due,.say .due:hover,.say .due:focus{background:var(--ink);color:var(--sun);border-radius:12px}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0;align-items:center}
+.quick button,.sw button{min-height:44px;border:2px solid var(--ink);border-radius:99px;background:none;padding:0 16px;font-weight:700}
+.quick button:hover{background:#fff}
+#amtNote:empty{display:none}#amtNote{display:block;margin-top:8px;font-size:15px}#amtNote.err{font-weight:700}
+.out{margin-top:22px;display:grid;gap:4px}
+.big{font-size:clamp(38px,5vw,68px);font-weight:800;line-height:1.1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.out p{margin:0;font-size:17px;max-width:48ch}
+.go{margin-top:14px;justify-self:start;min-height:60px;border:0;border-radius:99px;background:var(--blue);color:#fff;font:700 18px Unbounded,Onest,sans-serif;padding:0 32px;box-shadow:0 6px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.go:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--ink)}
+.go:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+.world{position:relative}
+#globe{display:block;width:100%;aspect-ratio:1/1;max-height:74vh;cursor:grab;touch-action:pan-y}
+#globe:active{cursor:grabbing}
+.bubble{position:absolute;left:50%;top:0;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:18px;padding:10px 18px;text-align:center;width:max-content;max-width:92%}
+.bubble b{display:block;font-size:17px}.bubble span{font-size:14px}
+.tip{text-align:center;margin:4px 0 0;font-size:15px}
+.trip{background:var(--white);padding-block:24px}
+.trip .top{display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;font-weight:700}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;display:block;cursor:grab}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:9px;background:var(--rail)}
+input[type=range]::-moz-range-track{height:12px;border-radius:9px;background:var(--rail)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:11px;background:var(--pink);border:4px solid var(--knob)}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border-radius:11px;background:var(--pink);border:4px solid var(--knob)}
+#scrub{--rail:#e4e1f3;--knob:var(--ink)}
+.stops{display:grid;gap:8px}
+.stops button{border:0;border-radius:14px;background:#f1effa;text-align:left;padding:10px 14px;font-size:14px;line-height:1.35}
+.stops button b{display:block;font-size:16px}
+.stops button.on{background:var(--ink);color:#fff}
+.stops button.done{background:var(--mint)}
+.race{background:var(--blue);color:#fff;padding-block:clamp(40px,6vw,76px)}
+.race p{max-width:62ch;margin:0 0 20px;font-size:17px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:26px}
+.sw button{border-color:#fff;background:#fff;color:var(--ink)}
+.sw button[aria-pressed=false]{background:none;color:#fff;text-decoration:line-through;border-style:dashed}
+.lane{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) 116px;gap:16px;align-items:center;padding:6px 14px;border-radius:18px}
+.lane.sel{background:#1d28cf}
+.lane.head{padding-block:0}
+.lane>button{border:0;background:none;text-align:left;padding:4px 0;min-height:52px;line-height:1.3}
+.lane>button b{display:block;font-size:16px}
+.lane>button span{font-size:14px}
+.lane .pk{display:inline-block;background:var(--sun);color:var(--ink);border-radius:99px;padding:1px 10px;font-weight:700;margin-left:4px}
+.lane svg{display:block;width:100%;height:60px}
+.lane .pct{text-align:right;line-height:1.25;font-size:14px}
+.lane .pct b{display:block;font:800 23px Unbounded,Onest,sans-serif}
+.lane.head .tk{padding-right:10px}#dl{--rail:#6d76ff;--knob:#fff}
+.ticks{position:relative;height:22px;font-size:13px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none;margin-left:-16px}.ticks span:last-child{transform:translateX(-100%);margin-left:16px}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:22px}
+.ctl .go{margin:0;background:var(--pink);color:var(--ink)}
+.ctl .alt{background:#fff}
+.proof{background:var(--ink);color:#fff;padding-block:clamp(40px,6vw,76px)}
+.fig{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,1fr);gap:8px 20px;align-items:center;padding-block:12px}
+.fig .bar{height:46px;border-radius:12px;background:#463a86;display:flex;align-items:center;padding-left:14px;white-space:nowrap}
+.fig .bar b{font-size:16px}
+.fig.us .bar{background:var(--sun);color:var(--ink)}
+.fig.cap{font-size:15px;padding:0}
+.proof p{max-width:66ch}
+footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;border-top:1px solid #463a86}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#globe{max-height:none}
+.stops{grid-template-columns:minmax(0,1fr)!important}
+.lane{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding-inline:10px}.lane>.tk{grid-column:1/-1;grid-row:2}.lane.head{display:block}.lane.head>:first-child,.lane.head>:last-child{display:none}
+.fig{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fig>:first-child{grid-column:1/-1}.fig.cap>:first-child{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header class="hero" id="top">
- <div class="wrap">
-  <nav>
-   <a class="brand" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#8fd3ff"/><path d="M8 22c4-11 12-2 16-12" stroke="#0a2540" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="8" cy="22" r="3" fill="#ff5c8a"/><circle cx="24" cy="10" r="3" fill="#0a2540"/></svg>RemitRoute</a>
-   <div class="links"><a href="#compare">Routes</a><a href="#how">How it works</a><a class="pillbtn" href="https://github.com/Parik022/RemitRoute">View on GitHub</a></div>
-  </nav>
-  <div class="herogrid">
-   <div>
-    <span class="tag"><i></i>Cheapest route that still lands on time</span>
-    <h1>Money that moves <b>on your clock</b>, not the bank's.</h1>
-    <p class="sub">We check every rail, bank and transfer partner, simulate thousands of runs, and send yours the cheapest way that arrives by your deadline.</p>
-    <div class="stats">
-     <div><b><em>15%</em> cheaper</b><span>than always paying for the fastest</span></div>
-     <div><b>85%</b><span>on time against real deadlines</span></div>
-     <div><b>43 ms</b><span>per quote</span></div>
-    </div>
-   </div>
-   <div class="card" aria-label="Get a quote">
-    <div class="cardhead"><h3>Get a quote</h3><span class="live"><i></i>Rates of 11 Dec 2026</span></div>
-    <div class="row2">
-     <label class="field"><span>From</span><select id="from"></select></label>
-     <button class="swap" id="swap" aria-label="Swap countries" type="button"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h11l-3-3M15 12H4l3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-     <label class="field"><span>To</span><select id="to"></select></label>
-    </div>
-    <div class="field"><label for="amtIn">You send</label><div class="amtbox"><input id="amtIn" type="text" inputmode="decimal" autocomplete="off" aria-describedby="amtNote"><b id="amtCcy"></b></div><div class="chips" id="amt" aria-label="Quick amounts"></div><span class="amtnote" id="amtNote"></span></div>
-    <div class="field"><span>Must arrive within</span><div class="chips" id="dl"></div></div>
-    <div class="field"><span>Sending</span><div class="chips" id="dep"></div></div>
-    <div class="result" id="result"></div>
-   </div>
+<header class="wrap">
+ <nav><a class="brand" href="#top">RemitRoute</a><a href="#race">Race the routes</a></nav>
+ <div class="stage" id="top">
+  <div>
+   <h1>Finds the cheapest route that still lands on time.</h1>
+   <div class="say" role="group" aria-label="Your transfer">Send <input id="amtIn" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" aria-describedby="amtNote"> <span id="amtCcy"></span> from <select id="from" aria-label="From country"></select> to <select id="to" aria-label="To country"></select> on <select id="dep" aria-label="Sending time"><option value="mon">Monday, 3 pm</option><option value="fri">Friday, 6 pm</option></select> within <select class="due" id="due" aria-label="Deadline"></select></div>
+   <div class="quick" id="amt" aria-label="Quick amounts"></div>
+   <span id="amtNote" role="status"></span>
+   <div class="out"><span>They receive</span><div class="big" id="recv"></div><p id="why"></p><button class="go" id="send" type="button">Send it</button></div>
   </div>
- </div>
- <div class="mapwrap">
-  <svg id="map" role="img" aria-label="World map of the routes for this transfer"></svg>
-  <div class="maplegend"><span><i></i>Your route</span><span><i class="o"></i>Other routes</span></div>
-  <div class="loading" id="loading">Loading routes…</div>
+  <div class="world">
+   <canvas id="globe" role="img" aria-label="Globe showing the route. The country menus do the same job as tapping it."></canvas>
+   <div class="bubble" id="bubble" role="status" hidden><b id="bT"></b><span id="bS"></span></div>
+   <p class="tip" id="tip">Loading routes</p>
+  </div>
  </div>
 </header>
-
-<section id="compare">
- <div class="wrap">
-  <h2>Every route, side by side</h2>
-  <p class="lead">Tap a route to see it on the map, its on-time odds and its journey hop by hop.</p>
-  <div class="bento">
-   <div class="tile routes">
-    <div class="tilehead"><h3>All routes</h3><p>Arrival is the P90: 9 in 10 runs land sooner</p></div>
-    <div class="rlist" id="rlist"></div>
-   </div>
-   <div class="tile odds">
-    <div class="tilehead"><h3>On-time odds</h3></div>
-    <svg id="curve" role="img" aria-label="Chance of arriving by each time, one line per route"></svg>
-    <p class="hint">Share of 1,500 simulated runs delivered by each time. Dashed lines: your deadline and 90%.</p>
-   </div>
-   <div class="tile track" id="trackTile">
-    <div class="tilehead"><h3 id="trackName"></h3><div><span id="clock"></span><button class="play" id="playBtn" type="button">Play transfer</button></div></div>
-    <div class="stepper" id="stepper"></div>
-   </div>
-  </div>
- </div>
-</section>
-
-<section class="how" id="how">
- <div class="wrap">
-  <h2>Built like a delivery app, for money</h2>
-  <p class="lead">Ride and food apps predict travel time, search the map and re-route when things change. We do the same for every hop a payment takes.</p>
-  <div class="figs">
-   <div><b>85.3%</b><span>on time, matching always-fastest</span></div>
-   <div><b>$15.82</b><span>average cost vs $18.57 for always-fastest</span></div>
-   <div><b>2.6%</b><span>failed, vs 4.9% for always-fastest</span></div>
-   <div><b>964</b><span>rails and partners in 16 countries</span></div>
-  </div>
-  <div class="steps">
-   <div class="step"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123a61"/><circle cx="11" cy="27" r="4" fill="#8fd3ff"/><circle cx="29" cy="13" r="4" fill="#ff5c8a"/><circle cx="29" cy="27" r="3" fill="#a9c3dd"/><path d="M11 27L29 13M11 27h18" stroke="#8fd3ff" stroke-width="2"/></svg><h3>Map every rail</h3><p>Banks, SWIFT, instant rails, transfer partners and stablecoins, with real fees and cut-offs.</p></div>
-   <div class="step"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123a61"/><path d="M10 30V18M18 30V12M26 30V22M34 30V8" stroke="#8fd3ff" stroke-width="4" stroke-linecap="round"/><circle cx="18" cy="12" r="3" fill="#ff5c8a"/></svg><h3>Keep the best routes</h3><p>Only routes that no other beats on both cost and speed.</p></div>
-   <div class="step"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123a61"/><path d="M8 28c6-2 8-14 14-14s6 10 10 10" stroke="#8fd3ff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="14" r="3" fill="#ff5c8a"/></svg><h3>Forecast each hop</h3><p>Machine learning predicts delays and failures from live provider health.</p></div>
-   <div class="step"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123a61"/><circle cx="20" cy="20" r="10" stroke="#8fd3ff" stroke-width="3" fill="none"/><path d="M15 20l4 4 7-8" stroke="#ff5c8a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Send with confidence</h3><p>Pick the cheapest route that arrives on time in 9 of 10 runs, and re-route if a hop fails.</p></div>
-  </div>
-  <p class="note">Figures from a test of 2,877 transfers with deadlines, on simulated delays and outages.</p>
- </div>
-</section>
-
-<footer>
- <div class="wrap">
-  <span>Demo with simulated hop delays and fictional partners. Fees: World Bank RPW 2025. FX: Federal Reserve H.10.</span>
-  <a href="https://github.com/Parik022/RemitRoute">RemitRoute on GitHub</a>
- </div>
-</footer>
-
+<section class="trip" aria-label="Follow the money"><div class="wrap">
+ <div class="top"><span id="tripName"></span><span id="clock"></span></div>
+ <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Drag to follow the money along the route">
+ <div class="stops" id="stops"></div>
+</div></section>
+<section class="race" id="race"><div class="wrap">
+ <h2>Race the routes</h2>
+ <p>Every dot is one simulated transfer; those past the end failed or took over a week. Drag the pink handle to move your deadline, and switch a partner off to see what we would pick without it.</p>
+ <div class="sw" id="sw" role="group" aria-label="Partners in use"></div>
+ <div class="lane head"><span>Your deadline</span><div class="tk"><input id="dl" type="range" min="0" max="16" step="1" aria-label="Deadline"><div class="ticks" id="ticks"></div></div><span></span></div>
+ <div id="lanes"></div>
+ <div class="ctl"><button class="go" id="race1" type="button">Race once</button><button class="go alt" id="race100" type="button">Run 100</button><span id="score" role="status"></span></div>
+</div></section>
+<section class="proof"><div class="wrap">
+ <h2>As punctual as always going fastest, 15% cheaper</h2>
+ <div class="fig cap"><span></span><span>Arrived on time</span><span>Average cost</span></div>
+ <div class="fig"><span>Trusting advertised times</span><div class="bar" style="width:74.8%"><b>74.8%</b></div><div class="bar" style="width:73.7%"><b>$13.68</b></div></div>
+ <div class="fig"><span>Always the fastest route</span><div class="bar" style="width:84.5%"><b>84.5%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
+ <div class="fig us"><span>RemitRoute</span><div class="bar" style="width:85.3%"><b>85.3%</b></div><div class="bar" style="width:85.2%"><b>$15.82</b></div></div>
+ <p>From 2,877 test transfers with deadlines, run on simulated delays and outages.</p>
+</div></section>
+<footer><div class="wrap">Demo with simulated delays and fictional partners. Fees from World Bank RPW 2025, exchange rates from the Federal Reserve, 11 Dec 2026.</div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <script>
@@ -236,28 +142,32 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ISO_NUM = {US:"840",CA:"124",MX:"484",BR:"076",GB:"826",DE:"276",ES:"724",NG:"566",KE:"404",AE:"784",IN:"356",PH:"608",SG:"702",JP:"392",AU:"036",ZA:"710"};
-const DEP_LABEL = {mon:"Weekday afternoon", fri:"Friday evening"};
-const DL_CHIPS = [[2,"1 h"],[4,"3 h"],[6,"6 h"],[8,"12 h"],[10,"1 day"],[12,"2 days"],[16,"1 week"]];
-const CONF = 0.9;
-const S = Object.assign({from:"US", to:"JP", usd:2000, dep:"mon", dl:6, sel:null }, window.claude?.hot?.data?.S || {});
+const CONF = 0.9, PARTNERS = ["MTO-Alpha", "MTO-Beta", "MTO-Gamma", "USDC", "SWIFT"];
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const S = Object.assign({from:"US", to:"JP", usd:2000, dep:"mon", dl:6, sel:null, off:[]}, window.claude?.hot?.data?.S || {});
 window.claude?.hot?.snapshot?.(() => ({S}));
-let META, WORLD, cache = {}, scen = null, playing = null;
+let META, LAND, BORDERS, scen = null, raf = 0, at = 0, runs = new Map(), racing = 0, shown = 0;
+const cache = {};
 
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const dur = m => {
   if (m == null || !isFinite(m)) return "n/a";
-  if (m < 1) return "< 1 min";
+  if (m < 1) return "under 1 min";
   if (m < 60) return Math.round(m) + " min";
   const h = m / 60;
   if (h < 36) return (h < 10 ? h.toFixed(1).replace(/\.0$/, "") : Math.round(h)) + " h";
   return (h / 24).toFixed(1).replace(/\.0$/, "") + " days";
 };
+const dueText = i => { const h = META.grid_h[i]; return h < 1 ? plural(h * 60, "minute") : h < 24 ? plural(h, "hour") : h === 36 ? "36 hours" : plural(h / 24, "day"); };
 const money = (v, ccy) => {
   try { return new Intl.NumberFormat("en-US", {style:"currency", currency: ccy === "USDC" ? "USD" : ccy, maximumFractionDigits: v >= 1000 ? 0 : 2}).format(v); }
   catch { return v.toFixed(2) + " " + ccy; }
 };
 const usd = v => "$" + v.toFixed(2);
 const short = k => k.replace(" (24x7)", "").replace(" core hours", " batch").replace(/ (pay-in|payout|book transfer|on-ramp|off-ramp)$/, "");
-const rname = r => { const a = r.rails.map(short); return a.filter((x, i) => x !== a[i - 1]).join(" → "); };
+const rname = r => r.rails.map(short).filter((x, i, a) => x !== a[i - 1]).join(" → ");
+const keyOf = r => r.hops.map(h => h[0] + h[2]).join("|");
+const partner = h => (/MTO-\w+/.exec(h[3] + " " + h[2]) || /USDC|SWIFT/.exec(h[2]) || [""])[0];
 const onTime = r => r.cdf[S.dl];
 function pickRoute(rs) {
   const ok = rs.filter(r => onTime(r) >= CONF);
@@ -266,30 +176,16 @@ function pickRoute(rs) {
 }
 const selected = () => !scen || !scen.routes.length ? null : (S.sel != null && scen.routes[S.sel]) || pickRoute(scen.routes);
 
-function chips(el, items, cur, f) {
-  el.innerHTML = items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join("");
-  el.onclick = e => { const b = e.target.closest("button"); if (b) f(b.dataset.v); };
-}
-function controls() {
-  $("from").value = S.from; $("to").value = S.to;
-  const d = cache[S.from];
-  const ccy = META.countries[S.from].ccy, upu = META.usd_per_unit[ccy];
-  $("amtCcy").textContent = ccy;
-  if (document.activeElement !== $("amtIn")) $("amtIn").value = fmtNum(S.usd / upu);
-  chips($("amt"), META.presets_usd.map(a => [a, money(niceLocal(a / upu), ccy).replace(/\.00$/, "")]), "", v => { S.usd = niceLocal(+v / upu) * upu; S.sel = null; $("amtIn").value = fmtNum(S.usd / upu); refresh(); });
-  chips($("dl"), DL_CHIPS, S.dl, v => { S.dl = +v; S.sel = null; render(); });
-  chips($("dep"), Object.keys(META.departs).map(k => [k, DEP_LABEL[k]]), S.dep, v => { S.dep = v; S.sel = null; refresh(); });
-}
 async function refresh() {
-  stopPlay();
-  if (!cache[S.from]) { $("loading").hidden = false; cache[S.from] = await (await fetch(`data/${S.from}.json`)).json(); $("loading").hidden = true; }
+  stop(); runs = new Map(); racing++; $("race1").disabled = false;
+  const from = S.from;
+  if (!cache[from]) cache[from] = await (await fetch(`data/${from}.json`)).json();
+  if (from !== S.from) return;
   scen = buildScen();
-  render();
+  scen.all = scen.routes;
+  scen.routes = scen.all.filter(r => !r.hops.some(h => S.off.includes(partner(h))));
+  at = 0; look(); render();
 }
-
-// Any amount: take the routes found at the neighbouring precomputed amounts, drop the ones
-// whose limits the new amount breaks, and recompute every fee and FX step exactly.
-// On-time odds come from the neighbouring amount (delays barely depend on amount).
 const fmtNum = v => v >= 100 ? String(Math.round(v)) : String(+v.toFixed(2));
 const niceLocal = v => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.round(v / p) * p; };
 function buildScen() {
@@ -327,158 +223,209 @@ function reprice(r, local, usdAmt, ccy) {
   return {...r, hops, recv: amt, cost, pct: 100 * cost / usdAmt};
 }
 
+
+function controls() {
+  $("from").value = S.from; $("to").value = S.to; $("dep").value = S.dep; $("dl").value = S.dl;
+  const ccy = META.countries[S.from].ccy, upu = META.usd_per_unit[ccy];
+  $("amtCcy").textContent = ccy; $("due").value = S.dl;
+  $("dl").setAttribute("aria-valuetext", dueText(S.dl));
+  if (document.activeElement !== $("amtIn")) $("amtIn").value = fmtNum(S.usd / upu);
+  $("amtIn").style.width = Math.max(3, $("amtIn").value.length + 1.2) * .86 + "em";
+  $("amt").innerHTML = META.presets_usd.map(a => `<button type="button" data-v="${a}">${esc(money(niceLocal(a / upu), ccy).replace(/\.00$/, ""))}</button>`).join("");
+}
+function countTo(v, ccy) {
+  const from = shown, t0 = performance.now(); shown = v;
+  const f = t => { if (shown !== v) return; const k = still ? 1 : Math.min(1, (t - t0) / 450), e = 1 - (1 - k) ** 3;
+    $("recv").textContent = money(from + (v - from) * e, ccy); if (k < 1) requestAnimationFrame(f); };
+  f(still ? t0 + 999 : t0);
+}
 function render() {
   controls();
-  if (!scen) return;
-  const rs = scen.routes, pick = rs.length ? pickRoute(rs) : null, sel = selected();
-  if (!pick) $("result").innerHTML = `<p class="via">${esc(scen.blocked || "No route is allowed for this amount (limits or compliance).")}</p>`;
-  else {
-    const p = onTime(pick), good = p >= CONF;
-    $("result").innerHTML = `
-      <div class="recv"><span>They receive</span><span class="big">${esc(money(pick.recv, pick.ccy))}</span></div>
-      <div class="facts">
-        <div><span>Total cost</span><b>${esc(usd(pick.cost))}</b></div>
-        <div><span>Arrives within</span><b>${esc(dur(pick.p90))}</b></div>
-        <div><span>On time</span><b class="${good ? "good" : "warn"}">${Math.round(p * 100)}%</b></div>
-      </div>
-      <p class="via">${good ? "Cheapest on-time route" : "Most reliable route (none reaches 90%)"}: <b>${esc(rname(pick))}</b></p>
-      <button class="cta" id="trackBtn" type="button">Track this transfer</button>`;
-    $("trackBtn").onclick = () => { S.sel = null; render(); $("trackTile").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"}); setTimeout(play, 450); };
+  const r = selected();
+  $("send").disabled = !r;
+  $("sw").innerHTML = PARTNERS.map(p => `<button type="button" data-p="${p}" aria-pressed="${!S.off.includes(p)}">${p}</button>`).join("");
+  if (!r) {
+    shown = 0; $("recv").textContent = "No route";
+    $("why").textContent = S.off.length && scen.all?.length ? "Every partner that could carry this is switched off. Turn one back on below." : scen.blocked || "This amount breaks a limit on every route.";
+  } else {
+    countTo(r.recv, r.ccy);
+    const p = Math.floor(onTime(r) * 100 + 1e-6), pick = pickRoute(scen.routes);
+    $("why").textContent = `${rname(r)} costs ${usd(r.cost)} and lands within ${dueText(S.dl)} ${p}% of the time.` +
+      (r !== pick ? " This is your choice, not our pick." : onTime(r) < CONF ? " Nothing reaches 90%, so this is the safest one." : "");
   }
-  const cheapest = rs.reduce((a, b) => (b.cost < a.cost ? b : a), rs[0]);
-  const fastest = rs.reduce((a, b) => ((b.p90 ?? 1e9) < (a.p90 ?? 1e9) ? b : a), rs[0]);
-  $("rlist").innerHTML = rs.map((r, i) => {
-    const p = onTime(r);
-    const tags = [r === pick ? '<span class="pill pick">Recommended</span>' : "", r === cheapest ? '<span class="pill">Cheapest</span>' : "", r === fastest ? '<span class="pill">Fastest</span>' : ""].join("");
-    return `<button class="route" type="button" data-i="${i}" aria-pressed="${r === sel}">
-      <div><div class="nm">${esc(rname(r))}</div><div class="rails">${tags}</div></div>
-      <div class="kv"><span>Cost</span><b>${esc(usd(r.cost))}</b></div>
-      <div class="kv"><span>Arrives within</span><b>${esc(dur(r.p90))}</b></div>
-      <div class="kv"><span>On time</span><b class="${p >= CONF ? "good" : "warn"}">${Math.round(p * 100)}%</b></div>
-    </button>`;
-  }).join("");
-  $("rlist").onclick = e => { const b = e.target.closest(".route"); if (!b) return; stopPlay(); S.sel = +b.dataset.i; render(); };
-  drawMap(); drawCurve(); track();
+  trip(); lanes(); paint();
 }
 
-let proj;
-function pos(id) {
-  const n = META.nodes[id]; if (!n) return null;
-  if (n[1] === "stablecoin") {
-    const a = proj([META.countries[S.from].lon, META.countries[S.from].lat]), b = proj([META.countries[S.to].lon, META.countries[S.to].lat]);
-    return [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - Math.max(40, Math.abs(b[0] - a[0]) * .2)];
+// ---- globe ----
+const cv = $("globe"), cx = cv.getContext("2d"), proj = d3.geoOrthographic().clipAngle(90);
+let rot = [-160, -40], goal = null, size = 0;
+const ll = c => [META.countries[c].lon, META.countries[c].lat];
+const place = id => { const n = META.nodes[id]; return n && n[1] === "stablecoin" ? "coin" : n[2]; };
+function leg(h) { // where a hop goes: two ends, the part of the arc it covers, and how high it flies
+  const a = place(h[0]), b = place(h[1]);
+  if (a === "coin") return {a: S.from, b: S.to, t0: .5, t1: 1, up: .42};
+  if (b === "coin") return {a: S.from, b: S.to, t0: 0, t1: .5, up: .42};
+  return {a, b, t0: 0, t1: 1, up: a === b ? 0 : .06 + .1 * d3.geoDistance(ll(a), ll(b))};
+}
+function spot(l, f) {
+  const t = l.t0 + (l.t1 - l.t0) * f, geo = l.a === l.b ? ll(l.a) : d3.geoInterpolate(ll(l.a), ll(l.b))(t);
+  const up = l.up * Math.sin(Math.PI * t), mid = size / 2, R = proj.scale();
+  const c = [-rot[0], -rot[1]], front = d3.geoDistance(geo, c) < Math.PI / 2;
+  const la = geo[1] * Math.PI / 180, lo = (geo[0] - c[0]) * Math.PI / 180, l0 = c[1] * Math.PI / 180;
+  const x = Math.cos(la) * Math.sin(lo), y = Math.cos(l0) * Math.sin(la) - Math.sin(l0) * Math.cos(la) * Math.cos(lo);
+  const px = x * (1 + up) * R, py = -y * (1 + up) * R;
+  return {x: mid + px, y: mid + py, geo, see: front || Math.hypot(px, py) > R};
+}
+function look() { goal = view(d3.geoInterpolate(ll(S.from), ll(S.to))(.5)); if (still) { rot = goal; goal = null; } spin(); }
+const view = g => [-g[0], Math.max(-55, Math.min(55, -g[1] * .8))];
+let spinning = 0;
+function spin() {
+  if (spinning || !goal) return;
+  spinning = requestAnimationFrame(function step() {
+    spinning = 0; if (!goal) return;
+    const dx = ((goal[0] - rot[0] + 540) % 360 + 360) % 360 - 180, dy = goal[1] - rot[1];
+    rot = [rot[0] + dx * .12, rot[1] + dy * .12];
+    if (Math.abs(dx) + Math.abs(dy) < .3) { rot = goal; goal = null; }
+    paint(); spin();
+  });
+}
+function line(l, col, w, dash) {
+  cx.beginPath(); let pen = false;
+  for (let i = 0; i <= 40; i++) { const p = spot(l, i / 40); if (!p.see) { pen = false; continue; } pen ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y); pen = true; }
+  cx.setLineDash(dash || []); cx.lineWidth = w; cx.strokeStyle = col; cx.lineCap = "round"; cx.stroke(); cx.setLineDash([]);
+}
+function paint() {
+  if (!size || !META) return;
+  const d = Math.min(2, devicePixelRatio || 1), mid = size / 2, R = size * .4;
+  if (cv.width !== Math.round(size * d)) cv.width = cv.height = Math.round(size * d);
+  cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, size, size);
+  proj.scale(R).translate([mid, mid]).rotate([rot[0], rot[1]]);
+  const path = d3.geoPath(proj, cx);
+  cx.fillStyle = "#1b1145"; cx.beginPath(); cx.arc(mid + R * .045, mid + R * .06, R, 0, 7); cx.fill();
+  cx.fillStyle = "#2f3cff"; cx.beginPath(); cx.arc(mid, mid, R, 0, 7); cx.fill();
+  cx.beginPath(); path(LAND); cx.fillStyle = "#b9f5e4"; cx.fill();
+  cx.beginPath(); path(BORDERS); cx.strokeStyle = "#2f3cff"; cx.lineWidth = .7; cx.stroke();
+  for (const [c, col] of [[S.from, "#ffd43b"], [S.to, "#ff4f86"]]) { cx.beginPath(); path(LAND.features.find(f => f.id === ISO_NUM[c])); cx.fillStyle = col; cx.fill(); }
+  const r = selected();
+  if (scen) for (const o of scen.routes) if (o !== r) for (const h of o.hops) { const l = leg(h); if (l.a !== l.b) line(l, "#ffffff", 1.6, [3, 6]); }
+  if (r) for (const h of r.hops) { const l = leg(h); if (l.a !== l.b) { line(l, "#1b1145", 8); line(l, "#ff4f86", 4.5); } }
+  cx.font = "700 14px Onest, sans-serif"; cx.textBaseline = "middle"; cx.lineJoin = "round";
+  for (const c in META.countries) {
+    const p = spot({a: c, b: c, t0: 0, t1: 0, up: 0}, 0), end = c === S.from || c === S.to; if (!p.see) continue;
+    cx.beginPath(); cx.arc(p.x, p.y, end ? 8 : 5.5, 0, 7); cx.fillStyle = end ? "#1b1145" : "#fff"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = end ? "#fff" : "#1b1145"; cx.stroke();
+    if (end || c === hover) { const t = META.countries[c].name, w = cx.measureText(t).width, x = Math.min(size - w - 6, p.x + 13);
+      cx.lineWidth = 5; cx.strokeStyle = "#fff"; cx.strokeText(t, x, p.y + 16); cx.fillStyle = "#1b1145"; cx.fillText(t, x, p.y + 16); }
   }
-  const c = META.countries[n[2]], [x, y] = proj([c.lon, c.lat]);
-  const o = id.startsWith("BANK1") ? [-7, -5] : id.startsWith("BANK2") ? [7, 6] : id.startsWith("CORR") ? [0, 9] : [0, -12];
-  return [x + o[0], y + o[1]];
+  if (r) { const n = r.hops.length, i = Math.min(n - 1, Math.floor(at * n)), p = spot(leg(r.hops[i]), at >= 1 ? 1 : at * n - i);
+    if (p.see) { cx.save(); cx.translate(p.x, p.y - 4); cx.rotate(Math.sin(at * 40) * .12); // the parcel: a banknote
+      cx.fillStyle = "#1b1145"; cx.beginPath(); cx.roundRect(-20, -11, 44, 28, 6); cx.fill();
+      cx.fillStyle = "#ffd43b"; cx.strokeStyle = "#1b1145"; cx.lineWidth = 2.5; cx.beginPath(); cx.roundRect(-22, -14, 44, 28, 6); cx.fill(); cx.stroke();
+      cx.fillStyle = "#ff4f86"; cx.beginPath(); cx.arc(0, 0, 8, 0, 7); cx.fill(); cx.stroke(); cx.restore(); } }
 }
-function arc(p, q) {
-  const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy);
-  if (d < 1) return `M${p[0]},${p[1]}`;
-  const b = Math.min(90, d * .22);
-  return `M${p[0]},${p[1]} Q${(p[0] + q[0]) / 2 - dy / d * b * .3},${(p[1] + q[1]) / 2 - b} ${q[0]},${q[1]}`;
-}
-function drawMap() {
-  const el = $("map"), W = el.clientWidth, H = el.clientHeight, svg = d3.select(el);
-  if (!WORLD || !W) return;
-  const land = topojson.feature(WORLD, WORLD.objects.countries).features.filter(f => f.id !== "010");
-  proj = d3.geoNaturalEarth1().fitExtent([[16, 16], [W - 16, H - 16]], {type: "FeatureCollection", features: land});
-  const path = d3.geoPath(proj);
-  svg.attr("viewBox", `0 0 ${W} ${H}`).selectAll("*").remove();
-  svg.append("g").selectAll("path").data(land).join("path").attr("d", path)
-    .attr("fill", d => d.id === ISO_NUM[S.from] || d.id === ISO_NUM[S.to] ? "var(--landHi)" : "var(--land)").attr("stroke", "var(--sea)").attr("stroke-width", .6);
-  if (!scen) return;
-  const sel = selected(), g = svg.append("g");
-  scen.routes.forEach(r => r !== sel && r.hops.forEach(h => { const p = pos(h[0]), q = pos(h[1]); if (p && q) g.append("path").attr("d", arc(p, q)).attr("fill", "none").attr("stroke", "#8fd3ff").attr("stroke-opacity", .45).attr("stroke-dasharray", "3 5"); }));
-  for (const k of [S.from, S.to]) {
-    const c = META.countries[k], [x, y] = proj([c.lon, c.lat]);
-    g.append("circle").attr("cx", x).attr("cy", y).attr("r", 5).attr("fill", "var(--ink)");
-    g.append("text").attr("x", x + 9).attr("y", y - 9).text(c.name).attr("font-family", "Hanken Grotesk, sans-serif").attr("font-size", 14).attr("font-weight", 600).attr("fill", "var(--ink)")
-      .attr("paint-order", "stroke").attr("stroke", "var(--sea)").attr("stroke-width", 4);
-  }
-  if (!sel) return;
-  const sg = svg.append("g").attr("id", "selRoute");
-  sel.hops.forEach(h => { const p = pos(h[0]), q = pos(h[1]); if (!p || !q) return;
-    sg.append("path").attr("class", "seg").attr("d", arc(p, q)).attr("fill", "none").attr("stroke", "#ff5c8a").attr("stroke-width", 3.5).attr("stroke-linecap", "round");
-    sg.append("circle").attr("cx", q[0]).attr("cy", q[1]).attr("r", 4).attr("fill", "#0a2540").attr("stroke", "#ff5c8a").attr("stroke-width", 2); });
-  const p0 = pos(sel.hops[0][0]);
-  sg.append("circle").attr("id", "coin").attr("cx", p0[0]).attr("cy", p0[1]).attr("r", 8).attr("fill", "#ffffff").attr("stroke", "#ff5c8a").attr("stroke-width", 2.5);
-}
-const mapRO = new ResizeObserver(() => drawMap()); mapRO.observe($("map"));
-
-function drawCurve() {
-  const el = $("curve"), W = el.clientWidth, H = el.clientHeight, svg = d3.select(el);
-  svg.attr("viewBox", `0 0 ${W} ${H}`).selectAll("*").remove();
-  if (!scen || !W) return;
-  const gH = META.grid_h, m = {l: 44, r: 28, t: 14, b: 30};
-  const x = d3.scaleLog().domain([gH[0], gH[gH.length - 1]]).range([m.l, W - m.r]), y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
-  const ax = svg.append("g").attr("font-family", "Hanken Grotesk, sans-serif").attr("font-size", 12).attr("fill", "var(--soft)");
-  (W < 500 ? [0.25, 1, 4, 24, 168] : [0.25, 1, 4, 12, 48, 168]).forEach(t => {
-    ax.append("line").attr("x1", x(t)).attr("x2", x(t)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "var(--line)");
-    ax.append("text").attr("x", x(t)).attr("y", H - 8).attr("text-anchor", t === 168 ? "end" : "middle").text(dur(t * 60)); });
-  [0, .5, 1].forEach(t => ax.append("text").attr("x", m.l - 8).attr("y", y(t) + 4).attr("text-anchor", "end").text(t * 100 + "%"));
-  svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(CONF)).attr("y2", y(CONF)).attr("stroke", "var(--ink)").attr("stroke-dasharray", "4 4").attr("opacity", .5);
-  svg.append("line").attr("x1", x(gH[S.dl])).attr("x2", x(gH[S.dl])).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "var(--ink)").attr("stroke-dasharray", "4 4").attr("opacity", .5);
-  const sel = selected(), line = d3.line().x((d, i) => x(gH[i])).y(d => y(d)).curve(d3.curveMonotoneX);
-  scen.routes.forEach(r => svg.append("path").attr("d", line(r.cdf)).attr("fill", "none").attr("stroke", r === sel ? "#ff5c8a" : "#8fd3ff").attr("stroke-width", r === sel ? 3 : 1.4).attr("opacity", r === sel ? 1 : .5));
-  if (sel) { const i = Math.max(0, sel.cdf.findIndex(v => v >= .5));
-    svg.append("text").attr("x", Math.min(x(gH[i]) + 8, W - 170)).attr("y", y(sel.cdf[i]) - 10).attr("font-family", "Hanken Grotesk, sans-serif").attr("font-size", 13).attr("font-weight", 600).attr("fill", "var(--ink)").text(rname(sel).slice(0, 30)); }
-}
-const curveRO = new ResizeObserver(() => drawCurve()); curveRO.observe($("curve"));
-
-function track(progress = -1) {
-  const sel = selected(); if (!sel) { $("stepper").innerHTML = ""; return; }
-  $("trackName").textContent = rname(sel);
-  $("stepper").innerHTML = sel.hops.map((h, i) => {
-    const [, dst, kind, , ready, start, arrive, fee] = h;
-    const cls = progress < 0 ? "" : i < progress ? "done" : i === progress ? "live" : "";
-    const label = (META.nodes[dst]?.[3] ?? dst).replace(/ pool$/, "");
-    const wait = start - ready;
-    return `<div class="st ${cls}"><span class="node"></span><div class="ln"><i></i></div>
-      <h3>${esc(short(kind))}</h3><p>to ${esc(label)}</p>
-      <p>+${esc(dur(arrive))} · fee ${esc(usd(fee))}</p>
-      ${wait >= 1 ? `<p class="w">Waits ${esc(dur(wait))} for cut-off</p>` : ""}</div>`;
-  }).join("") + `<div class="st ${progress >= sel.hops.length ? "done" : ""}"><span class="node"></span><div class="ln"><i></i></div><h3>Delivered</h3><p>${esc(money(sel.recv, sel.ccy))}</p><p>P90 ${esc(dur(sel.p90))}</p></div>`;
-}
-function stopPlay() { if (playing) cancelAnimationFrame(playing); playing = null; $("playBtn").textContent = "Play transfer"; $("clock").textContent = ""; }
-function play() {
-  const sel = selected(); if (!sel) return;
-  if (playing) { stopPlay(); track(); drawMap(); return; }
-  drawMap();
-  $("playBtn").textContent = "Stop";
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, n = sel.hops.length, per = 1500, t0 = performance.now();
-  const segs = [...document.querySelectorAll("#selRoute path.seg")], coin = d3.select("#coin");
-  const step = now => {
-    const el = reduce ? n * per : now - t0, i = Math.min(n - 1, Math.floor(el / per)), f = Math.min(1, (el - i * per) / per);
-    track(el >= n * per ? n : i);
-    const h = sel.hops[i];
-    $("clock").textContent = el >= n * per ? "Delivered" : `+${dur(h[5] + f * (h[6] - h[5]))}`;
-    const s = segs[i]; if (s) { const pt = s.getPointAtLength(s.getTotalLength() * f); coin.attr("cx", pt.x).attr("cy", pt.y); }
-    if (el < n * per) playing = requestAnimationFrame(step); else { playing = null; $("playBtn").textContent = "Play again"; }
-  };
-  playing = requestAnimationFrame(step);
-}
-$("playBtn").onclick = play;
-
-$("from").onchange = () => { S.from = $("from").value; if (S.to === S.from) S.to = S.from === "JP" ? "US" : "JP"; S.sel = null; refresh(); };
-$("to").onchange = () => { S.to = $("to").value; if (S.to === S.from) S.from = S.to === "US" ? "JP" : "US"; S.sel = null; refresh(); };
-let amtTimer;
-$("amtIn").oninput = () => {
-  const v = parseFloat($("amtIn").value.replace(/[^0-9.]/g, ""));
-  S.usd = isFinite(v) ? v * META.usd_per_unit[META.countries[S.from].ccy] : 0; S.sel = null;
-  clearTimeout(amtTimer); amtTimer = setTimeout(refresh, 250);
+let drag = null, hover = null;
+const near = e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, bd = 24;
+  for (const c in META.countries) { const p = spot({a: c, b: c, t0: 0, t1: 0, up: 0}, 0), q = Math.hypot(p.x - x, p.y - y); if (p.see && q < bd) { bd = q; best = c; } } return best; };
+cv.onpointerdown = e => { if (!META) return; drag = {x: e.clientX, y: e.clientY, r: rot, moved: false}; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => {
+  if (!META) return;
+  if (!drag) { const c = near(e); if (c !== hover) { hover = c; cv.style.cursor = c ? "pointer" : ""; paint(); } return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 5) drag.moved = true;
+  if (drag.moved) { goal = null; const k = 57 / proj.scale(); rot = [drag.r[0] + dx * k, Math.max(-75, Math.min(75, drag.r[1] - dy * k))]; paint(); }
 };
+cv.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved) return; const c = near(e); if (!c) return;
+  if (c === S.from) swap(); else if (c !== S.to) { S.to = c; S.sel = null; refresh(); } };
+cv.onpointercancel = () => { drag = null; };
+const globeRO = new ResizeObserver(() => { size = Math.min(cv.clientWidth, cv.clientHeight); paint(); }); globeRO.observe(cv);
+
+// ---- follow the money ----
+function trip() {
+  const r = selected(), n = r ? r.hops.length : 1, i = Math.min(n - 1, Math.floor(at * n));
+  $("scrub").value = at * 1000; $("scrub").disabled = !r;
+  $("tripName").textContent = r ? rname(r) : "No route to follow"; $("bubble").hidden = !r || at === 0;
+  if (!r) { $("stops").innerHTML = ""; $("clock").textContent = ""; return; }
+  const h = r.hops[i], f = at >= 1 ? 1 : at * n - i, t = h[5] + f * (h[6] - h[5]), done = at >= 1;
+  $("clock").textContent = done ? `Planned arrival after ${dur(h[6])}` : at ? `${dur(t)} in` : "Drag to follow the money";
+  $("bT").textContent = done ? `${money(r.recv, r.ccy)} landed` : short(h[2]); $("bS").textContent = done ? `Planned time ${dur(h[6])}` : `${dur(t)} in, fee ${usd(h[7])}`;
+  $("stops").style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
+  $("stops").innerHTML = r.hops.map((x, k) => `<button type="button" data-k="${k}" class="${done || k < i ? "done" : at && k === i ? "on" : ""}"><b>${esc(short(x[2]))}</b>to ${esc((META.nodes[x[1]]?.[3] ?? x[1]).replace(/ pool$/, ""))}, fee ${esc(usd(x[7]))}${x[5] - x[4] >= 1 ? `, waits ${esc(dur(x[5] - x[4]))} for opening hours` : ""}</button>`).join("");
+}
+function stop() { cancelAnimationFrame(raf); raf = 0; $("send").textContent = "Send it"; }
+function goTo(v) { at = v; const r = selected(); if (r) { const n = r.hops.length, i = Math.min(n - 1, Math.floor(at * n)); goal = view(spot(leg(r.hops[i]), at >= 1 ? 1 : at * n - i).geo); if (still) { rot = goal; goal = null; } spin(); } trip(); paint(); }
+$("send").onclick = () => {
+  if (raf) { stop(); return; }
+  const r = selected(); if (!r) return;
+  if (cv.getBoundingClientRect().top > innerHeight * .6) cv.scrollIntoView({block: "center", behavior: still ? "auto" : "smooth"});
+  if (still) { goTo(1); return; }
+  const span = r.hops.map(h => { const l = leg(h); return l.a === l.b ? 900 : 1900; }), n = span.length; let i = 0, t0 = performance.now();
+  $("send").textContent = "Stop";
+  raf = requestAnimationFrame(function f(t) {
+    while (i < n && t - t0 >= span[i]) { t0 += span[i]; i++; }
+    if (i >= n) { stop(); goTo(1); return; }
+    goTo((i + Math.max(0, t - t0) / span[i]) / n); raf = requestAnimationFrame(f);
+  });
+};
+$("scrub").oninput = e => { stop(); goTo(e.target.value / 1000); };
+$("stops").onclick = e => { const b = e.target.closest("button"); if (b) { stop(); goTo((+b.dataset.k + .5) / selected().hops.length); } };
+
+// ---- race: positions are in deadline-slider steps, so dots line up with the handle ----
+const sample = r => { const c = r.cdf, u = Math.random(); if (u > c[16]) return 99; const i = c.findIndex(v => v >= u); return i ? i - 1 + (u - c[i - 1]) / (c[i] - c[i - 1]) : u / c[0] * .4 - .4; };
+const X = (p, W) => p > 16 ? W - 5 : 16 + (W - 42) * Math.max(0, p) / 16;
+function lanes(run) {
+  const rs = scen.routes, sel = selected(), pick = rs.length ? pickRoute(rs) : null;
+  $("lanes").innerHTML = rs.map((r, i) => `<div class="lane ${r === sel ? "sel" : ""}"><button type="button" data-i="${i}" aria-pressed="${r === sel}"><b>${esc(rname(r))}</b><span>${esc(usd(r.cost))}${r === pick ? ' <span class="pk">Our pick</span>' : ""}</span></button><div class="tk"><svg data-i="${i}" aria-hidden="true"></svg></div><div class="pct"><b>${Math.floor(onTime(r) * 100 + 1e-6)}%</b>on time</div></div>`).join("") || "<p>No route left. Turn a partner back on.</p>";
+  dots(run);
+}
+function dots(run) {
+  const rs = scen.routes;
+  for (const el of document.querySelectorAll("#lanes svg")) {
+    const r = rs[+el.dataset.i], W = el.clientWidth, a = runs.get(keyOf(r)) || [], dx = X(S.dl, W), hot = pos => pos <= S.dl;
+    el.innerHTML = `<rect x="0" y="28" width="${W - 20}" height="4" rx="2" fill="#6d76ff"/><line x1="${dx}" x2="${dx}" y1="0" y2="60" stroke="#ff4f86" stroke-width="3"/>` +
+      a.map(([p, j]) => `<circle cx="${X(p, W).toFixed(1)}" cy="${(30 + j * 22).toFixed(1)}" r="3.6" fill="${hot(p) ? "#ffd43b" : "none"}" stroke="${hot(p) ? "none" : "#fff"}" stroke-width="1.5"/>`).join("") +
+      (run ? (() => { const p = run.to.get(keyOf(r)); if (p == null) return ""; const q = Math.min(p, run.t); return `<rect x="${X(q, W) - 11}" y="20" width="26" height="20" rx="6" fill="${p <= run.t ? (hot(p) ? "#ffd43b" : "#fff") : "#ff4f86"}" stroke="#1b1145" stroke-width="2.5"/>`; })() : "");
+  }
+}
+function score() {
+  const r = selected(), a = r && runs.get(keyOf(r)); if (!a?.length) { $("score").textContent = ""; return; }
+  $("score").textContent = `${rname(r)} made your deadline in ${a.filter(x => x[0] <= S.dl).length} of ${plural(a.length, "run")}.`;
+}
+const add = (r, p) => { const k = keyOf(r), a = runs.get(k) || []; a.push([p, Math.random() * 2 - 1]); runs.set(k, a.slice(-300)); };
+$("race1").onclick = () => {
+  if (!scen.routes.length) return;
+  const to = new Map(scen.routes.map(r => [keyOf(r), sample(r)])), id = ++racing, t0 = performance.now(), end = () => { scen.routes.forEach(r => add(r, to.get(keyOf(r)))); $("race1").disabled = false; dots(); score(); };
+  if (still) return end();
+  $("race1").disabled = true;
+  requestAnimationFrame(function f(t) { if (id !== racing) return; const x = Math.max(0, t - t0) / 3200 * 16.6; if (x > 16.6) return end(); dots({t: x > 16 ? 99 : x, to}); requestAnimationFrame(f); });
+};
+$("race100").onclick = () => { racing++; $("race1").disabled = false; for (const r of scen.routes) for (let i = 0; i < 100; i++) add(r, sample(r)); dots(); score(); };
+$("lanes").onclick = e => { const b = e.target.closest("button"); if (!b) return; stop(); at = 0; const i = +b.dataset.i; S.sel = i; look(); render(); score(); $("lanes").querySelector(`button[data-i="${i}"]`)?.focus({preventScroll: true}); };
+$("dl").oninput = $("due").onchange = e => { stop(); at = 0; S.dl = +e.target.value; S.sel = null; render(); score(); };
+$("sw").onclick = e => { const b = e.target.closest("button"); if (!b) return; const p = b.dataset.p; S.off = S.off.includes(p) ? S.off.filter(x => x !== p) : [...S.off, p]; S.sel = null; score(); refresh().then(() => { score(); $("sw").querySelector(`[data-p="${p}"]`).focus({preventScroll: true}); }); };
+const laneRO = new ResizeObserver(() => { if (scen) dots(); }); laneRO.observe($("lanes"));
+
+// ---- the sentence ----
+const swap = () => { [S.from, S.to] = [S.to, S.from]; S.sel = null; refresh(); };
+$("from").onchange = e => { const v = e.target.value; if (v === S.to) return swap(); S.from = v; S.sel = null; refresh(); };
+$("to").onchange = e => { const v = e.target.value; if (v === S.from) return swap(); S.to = v; S.sel = null; refresh(); };
+$("dep").onchange = e => { S.dep = e.target.value; S.sel = null; refresh(); };
+$("amt").onclick = e => { const b = e.target.closest("button"); if (!b) return; const u = META.usd_per_unit[META.countries[S.from].ccy]; S.usd = niceLocal(+b.dataset.v / u) * u; S.sel = null; refresh(); };
+let amtTimer;
+$("amtIn").oninput = () => { const v = parseFloat($("amtIn").value.replace(/[^0-9.]/g, "")); S.usd = isFinite(v) ? v * META.usd_per_unit[META.countries[S.from].ccy] : 0; S.sel = null; clearTimeout(amtTimer); amtTimer = setTimeout(refresh, 250); };
 $("amtIn").onblur = () => controls();
-$("swap").onclick = () => { [S.from, S.to] = [S.to, S.from]; S.sel = null; refresh(); };
 
 (async () => {
   try {
-    [META, WORLD] = await Promise.all([fetch("data/meta.json").then(r => r.json()), fetch("countries-110m.json").then(r => r.json())]);
-    const opts = Object.entries(META.countries).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, c]) => `<option value="${k}">${esc(c.name)}</option>`).join("");
+    const [m, w] = await Promise.all([fetch("data/meta.json").then(r => r.json()), fetch("countries-110m.json").then(r => r.json())]);
+    LAND = topojson.feature(w, w.objects.countries); BORDERS = topojson.mesh(w, w.objects.countries, (a, b) => a !== b); META = m;
+    const opts = Object.entries(META.countries).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, c]) => `<option value="${esc(k)}">${esc(c.name)}</option>`).join("");
     $("from").innerHTML = opts; $("to").innerHTML = opts;
-    if (!DL_CHIPS.some(([v]) => v === S.dl)) S.dl = 6;
+    $("due").innerHTML = META.grid_h.map((h, i) => `<option value="${i}">${dueText(i)}</option>`).join("");
+    $("ticks").innerHTML = [[0, "15 min"], [2, "1 h"], [6, "6 h"], [10, "1 day"], [13, "3 days"], [16, "1 week"]].map(([i, t]) => `<span style="left:calc(16px + (100% - 32px)*${i / 16})">${t}</span>`).join("");
+    size = Math.min(cv.clientWidth, cv.clientHeight);
     await refresh();
-  } catch (e) { $("loading").textContent = "Could not load routes."; console.error(e); }
+    $("tip").textContent = "Drag to spin. Tap a dot to send there.";
+  } catch (e) { $("tip").textContent = "Could not load the routes. Reload to try again."; console.error(e); }
 })();
 }
 </script>
+</body>
+</html>
