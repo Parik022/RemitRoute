@@ -68,15 +68,24 @@ distribution and the chance constraint steers away, with no hand-tuned circuit b
 ## Failover (src/remitroute/failover.py)
 A failed hop returns the money (fees refunded) to the hop's source account at the time the
 failure is known. The router then searches again from that account, without the operator
-that failed, picking the fastest route (at most two re-routes). Every hop emits an event
+that failed, picking the fastest route (at most two re-routes). If that account has no way
+out (an operator's own pool), the operator reverses the transfer to the sender's bank after
+REFUND_MINUTES (60, an assumption) and the search restarts there. Every hop emits an event
 (ready, start, end, amounts, attempt number), which is also what the API streams.
 
 ## Service (src/remitroute/service.py)
 FastAPI. `POST /v1/quotes` returns the Pareto routes with Monte Carlo risk, the
 recommended route and per-hop SHAP reasons. `POST /v1/transfers` executes in the simulated
 world and replays on an accelerated clock; `GET /v1/transfers/{id}` and the SSE stream
-`/events` show where the money is. Finished hops feed the bandit. State is in process
-memory (one worker); Redis is the scale-out step.
+`/events` show where the money is. Finished hops feed the bandit. State is in
+SQLite, so workers on one machine share it; Postgres is the step to several machines.
+
+## Payments core (src/remitroute/payments.py)
+A transfer, its events and its ledger postings commit together. The simulated outcome is
+computed before anything is written, so a request that loses a race on its Idempotency-Key is
+discarded without side effects. Journals sum to zero per currency; conversions pass through an
+FX account; triggers reject updates and deletes; refunds post negated journals. A real system
+would commit each hop as its partner confirms it, with an outbox for the partner calls.
 
 ## Compliance (hard constraints, applied before search)
 Per-country outbound caps (India LRS USD 250k, a Nigeria FX cap), KYC tiers (stablecoin

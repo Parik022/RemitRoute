@@ -57,7 +57,9 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px
 .stops button{border:0;border-radius:14px;background:#f1effa;text-align:left;padding:10px 14px;font-size:14px;line-height:1.35}
 .stops button b{display:block;font-size:16px}
 .stops button.on{background:var(--ink);color:#fff}
-.stops button.done{background:var(--mint)}
+.stops button.done{background:var(--mint)}.stops button.bad{background:var(--pink)}
+.act{min-height:64px;display:grid;place-items:center;margin-top:4px}
+#brk{margin:0;justify-self:center;min-height:50px;background:var(--pink);color:var(--ink);font-size:16px;padding:0 24px}
 .race{background:var(--blue);color:#fff;padding-block:clamp(40px,6vw,76px)}
 .race p{max-width:62ch;margin:0 0 20px;font-size:17px}
 .sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:26px}
@@ -81,17 +83,19 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px
 .ctl .go{margin:0;background:var(--pink);color:var(--ink)}
 .ctl .alt{background:#fff}
 .proof{background:var(--ink);color:#fff;padding-block:clamp(40px,6vw,76px)}
-.fig{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,1fr);gap:8px 20px;align-items:center;padding-block:12px}
+.fig{display:grid;grid-template-columns:minmax(0,210px) repeat(3,minmax(0,1fr));gap:8px 20px;align-items:center;padding-block:12px}
 .fig .bar{height:46px;border-radius:12px;background:#463a86;display:flex;align-items:center;padding-left:14px;white-space:nowrap}
 .fig .bar b{font-size:16px}
 .fig.us .bar{background:var(--sun);color:var(--ink)}
+.tiny{display:flex;align-items:center;gap:10px}.tiny .bar{width:8.5%;padding:0}
+.fig .tiny b{font-size:clamp(20px,2.4vw,28px);color:var(--sun)}
 .fig.cap{font-size:15px;padding:0}
 .proof p{max-width:66ch}
 footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;border-top:1px solid #463a86}
 @media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#globe{max-height:none}
 .stops{grid-template-columns:minmax(0,1fr)!important}
 .lane{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding-inline:10px}.lane>.tk{grid-column:1/-1;grid-row:2}.lane.head{display:block}.lane.head>:first-child,.lane.head>:last-child{display:none}
-.fig{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fig>:first-child{grid-column:1/-1}.fig.cap>:first-child{display:none}}
+.fig{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}.fig .bar{padding-left:10px}.fig .bar b{font-size:14px}.fig>:first-child{grid-column:1/-1}.fig.cap>:first-child{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -109,7 +113,7 @@ footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;bor
   <div class="world">
    <canvas id="globe" role="img" aria-label="Globe showing the route. The country menus do the same job as tapping it."></canvas>
    <div class="bubble" id="bubble" role="status" hidden><b id="bT"></b><span id="bS"></span></div>
-   <p class="tip" id="tip">Loading routes</p>
+   <div class="act"><p class="tip" id="tip">Loading routes</p><button class="go" id="brk" type="button" hidden>Break it</button></div>
   </div>
  </div>
 </header>
@@ -127,12 +131,12 @@ footer{background:var(--ink);color:#d5cff2;padding-block:22px;font-size:14px;bor
  <div class="ctl"><button class="go" id="race1" type="button">Race once</button><button class="go alt" id="race100" type="button">Run 100</button><span id="score" role="status"></span></div>
 </div></section>
 <section class="proof"><div class="wrap">
- <h2>As punctual as always going fastest, 15% cheaper</h2>
- <div class="fig cap"><span></span><span>Arrived on time</span><span>Average cost</span></div>
- <div class="fig"><span>Trusting advertised times</span><div class="bar" style="width:74.8%"><b>74.8%</b></div><div class="bar" style="width:73.7%"><b>$13.68</b></div></div>
- <div class="fig"><span>Always the fastest route</span><div class="bar" style="width:84.5%"><b>84.5%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
- <div class="fig us"><span>RemitRoute</span><div class="bar" style="width:85.3%"><b>85.3%</b></div><div class="bar" style="width:85.2%"><b>$15.82</b></div></div>
- <p>From 2,877 test transfers with deadlines, run on simulated delays and outages.</p>
+ <h2>Nearly every transfer lands, for 15% less</h2>
+ <div class="fig cap"><span></span><span>Never arrived</span><span>On time</span><span>Average cost</span></div>
+ <div class="fig"><span>Always the fastest route</span><div class="bar" style="width:100%"><b>4.9%</b></div><div class="bar" style="width:84.5%"><b>84.5%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
+ <div class="fig"><span>Fastest, with our re-routing</span><div class="tiny"><div class="bar"></div><b>0.4%</b></div><div class="bar" style="width:87.2%"><b>87.2%</b></div><div class="bar" style="width:100%"><b>$18.57</b></div></div>
+ <div class="fig us"><span>RemitRoute</span><div class="tiny"><div class="bar"></div><b>0.4%</b></div><div class="bar" style="width:86.3%"><b>86.3%</b></div><div class="bar" style="width:85.2%"><b>$15.82</b></div></div>
+ <p>From 2,877 test transfers with deadlines, run on simulated delays and outages. Re-routing is what stops the failures, choosing the route is what saves the money. Refunds are assumed to take an hour.</p>
 </div></section>
 <footer><div class="wrap">Demo with simulated delays and fictional partners. Fees from World Bank RPW 2025, exchange rates from the Federal Reserve, 11 Dec 2026.</div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
@@ -146,7 +150,7 @@ const CONF = 0.9, PARTNERS = ["MTO-Alpha", "MTO-Beta", "MTO-Gamma", "USDC", "SWI
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const S = Object.assign({from:"US", to:"JP", usd:2000, dep:"mon", dl:6, sel:null, off:[]}, window.claude?.hot?.data?.S || {});
 window.claude?.hot?.snapshot?.(() => ({S}));
-let META, LAND, BORDERS, scen = null, raf = 0, at = 0, runs = new Map(), racing = 0, shown = 0;
+let META, LAND, BORDERS, scen = null, raf = 0, at = 0, runs = new Map(), racing = 0, shown = 0, detour = null;
 const cache = {};
 
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -176,6 +180,7 @@ function pickRoute(rs) {
 }
 const selected = () => !scen || !scen.routes.length ? null : (S.sel != null && scen.routes[S.sel]) || pickRoute(scen.routes);
 
+const active = () => detour || selected();
 async function refresh() {
   stop(); runs = new Map(); racing++; $("race1").disabled = false;
   const from = S.from;
@@ -184,7 +189,7 @@ async function refresh() {
   scen = buildScen();
   scen.all = scen.routes;
   scen.routes = scen.all.filter(r => !r.hops.some(h => S.off.includes(partner(h))));
-  at = 0; look(); render();
+  at = 0; detour = null; look(); render();
 }
 const fmtNum = v => v >= 100 ? String(Math.round(v)) : String(+v.toFixed(2));
 const niceLocal = v => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.round(v / p) * p; };
@@ -202,7 +207,7 @@ function buildScen() {
     for (const r of sc.routes) {
       const key = r.hops.map(h => h[0] + ">" + h[1] + ":" + h[2]).join("|");
       if (seen.has(key)) continue; seen.add(key);
-      const x = reprice(r, local, usdAmt, ccy); if (x) routes.push(x);
+      const x = reprice(r, local, usdAmt, ccy); if (x) { x.alts = sc.alts; routes.push(x); }
     }
   }
   routes.sort((a, b) => a.cost - b.cost);
@@ -262,6 +267,10 @@ let rot = [-160, -40], goal = null, size = 0;
 const ll = c => [META.countries[c].lon, META.countries[c].lat];
 const place = id => { const n = META.nodes[id]; return n && n[1] === "stablecoin" ? "coin" : n[2]; };
 function leg(h) { // where a hop goes: two ends, the part of the arc it covers, and how high it flies
+  if (h.bad != null) { const l = path1(h); return {...l, t0: l.t0 + (l.t1 - l.t0) * h.bad, t1: l.t0}; } // failed: turns back
+  return path1(h);
+}
+function path1(h) {
   const a = place(h[0]), b = place(h[1]);
   if (a === "coin") return {a: S.from, b: S.to, t0: .5, t1: 1, up: .42};
   if (b === "coin") return {a: S.from, b: S.to, t0: 0, t1: .5, up: .42};
@@ -306,7 +315,7 @@ function paint() {
   cx.beginPath(); path(LAND); cx.fillStyle = "#b9f5e4"; cx.fill();
   cx.beginPath(); path(BORDERS); cx.strokeStyle = "#2f3cff"; cx.lineWidth = .7; cx.stroke();
   for (const [c, col] of [[S.from, "#ffd43b"], [S.to, "#ff4f86"]]) { cx.beginPath(); path(LAND.features.find(f => f.id === ISO_NUM[c])); cx.fillStyle = col; cx.fill(); }
-  const r = selected();
+  const r = active();
   if (scen) for (const o of scen.routes) if (o !== r) for (const h of o.hops) { const l = leg(h); if (l.a !== l.b) line(l, "#ffffff", 1.6, [3, 6]); }
   if (r) for (const h of r.hops) { const l = leg(h); if (l.a !== l.b) { line(l, "#1b1145", 8); line(l, "#ff4f86", 4.5); } }
   cx.font = "700 14px Onest, sans-serif"; cx.textBaseline = "middle"; cx.lineJoin = "round";
@@ -339,33 +348,66 @@ const globeRO = new ResizeObserver(() => { size = Math.min(cv.clientWidth, cv.cl
 
 // ---- follow the money ----
 function trip() {
-  const r = selected(), n = r ? r.hops.length : 1, i = Math.min(n - 1, Math.floor(at * n));
+  const r = active(), n = r ? r.hops.length : 1, i = Math.min(n - 1, Math.floor(at * n));
+  const live = r && !detour && at > 0 && at < 1;
+  $("brk").hidden = !live; $("tip").hidden = live; if (live) $("brk").textContent = `Break ${partner(r.hops[i]) || short(r.hops[i][2])}`;
   $("scrub").value = at * 1000; $("scrub").disabled = !r;
-  $("tripName").textContent = r ? rname(r) : "No route to follow"; $("bubble").hidden = !r || at === 0;
+  $("tripName").textContent = detour ? (detour.ok ? "Re-routed by " + rname(detour) : "Refunded") : r ? rname(r) : "No route to follow"; $("bubble").hidden = !r || at === 0;
   if (!r) { $("stops").innerHTML = ""; $("clock").textContent = ""; return; }
   const h = r.hops[i], f = at >= 1 ? 1 : at * n - i, t = h[5] + f * (h[6] - h[5]), done = at >= 1;
   $("clock").textContent = done ? `Planned arrival after ${dur(h[6])}` : at ? `${dur(t)} in` : "Drag to follow the money";
-  $("bT").textContent = done ? `${money(r.recv, r.ccy)} landed` : short(h[2]); $("bS").textContent = done ? `Planned time ${dur(h[6])}` : `${dur(t)} in, fee ${usd(h[7])}`;
+  $("bT").textContent = done ? `${money(r.recv, r.ccy)} ${detour && !detour.ok ? "refunded" : "landed"}` : h.bad != null ? `${partner(h) || short(h[2])} failed` : short(h[2]); $("bS").textContent = done ? `Planned time ${dur(h[6])}` : h.bad != null ? "Finding another way" : h[2] === "Refund" ? "Back to your bank, fees returned" : `${dur(t)} in, fee ${usd(h[7])}`;
   $("stops").style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
-  $("stops").innerHTML = r.hops.map((x, k) => `<button type="button" data-k="${k}" class="${done || k < i ? "done" : at && k === i ? "on" : ""}"><b>${esc(short(x[2]))}</b>to ${esc((META.nodes[x[1]]?.[3] ?? x[1]).replace(/ pool$/, ""))}, fee ${esc(usd(x[7]))}${x[5] - x[4] >= 1 ? `, waits ${esc(dur(x[5] - x[4]))} for opening hours` : ""}</button>`).join("");
+  $("stops").innerHTML = r.hops.map((x, k) => `<button type="button" data-k="${k}" class="${x.bad != null ? "bad" : done || k < i ? "done" : at && k === i ? "on" : ""}"><b>${esc(short(x[2]))}${x.bad != null ? " failed" : ""}</b>${x.bad != null ? "fee returned" : `to ${esc((META.nodes[x[1]]?.[3] ?? x[1]).replace(/ pool$/, ""))}, fee ${esc(usd(x[7]))}`}${x[5] - x[4] >= 1 ? `, waits ${esc(dur(x[5] - x[4]))} for opening hours` : ""}</button>`).join("");
 }
 function stop() { cancelAnimationFrame(raf); raf = 0; $("send").textContent = "Send it"; }
-function goTo(v) { at = v; const r = selected(); if (r) { const n = r.hops.length, i = Math.min(n - 1, Math.floor(at * n)); goal = view(spot(leg(r.hops[i]), at >= 1 ? 1 : at * n - i).geo); if (still) { rot = goal; goal = null; } spin(); } trip(); paint(); }
-$("send").onclick = () => {
-  if (raf) { stop(); return; }
-  const r = selected(); if (!r) return;
-  if (cv.getBoundingClientRect().top > innerHeight * .6) cv.scrollIntoView({block: "center", behavior: still ? "auto" : "smooth"});
-  if (still) { goTo(1); return; }
-  const span = r.hops.map(h => { const l = leg(h); return l.a === l.b ? 900 : 1900; }), n = span.length; let i = 0, t0 = performance.now();
+function goTo(v) { at = v; const r = active(); if (r) { const n = r.hops.length, i = Math.min(n - 1, Math.floor(at * n)); goal = view(spot(leg(r.hops[i]), at >= 1 ? 1 : at * n - i).geo); if (still) { rot = goal; goal = null; } spin(); } trip(); paint(); }
+function play() { // from the current position to the end
+  const r = active(); if (still) { goTo(1); return; }
+  const span = r.hops.map(h => { const l = leg(h); return h.bad != null ? 700 : l.a === l.b ? 900 : 1900; }), n = span.length;
+  let i = Math.min(n - 1, Math.floor(at * n + 1e-6)), t0 = performance.now();
   $("send").textContent = "Stop";
   raf = requestAnimationFrame(function f(t) {
     while (i < n && t - t0 >= span[i]) { t0 += span[i]; i++; }
     if (i >= n) { stop(); goTo(1); return; }
     goTo((i + Math.max(0, t - t0) / span[i]) / n); raf = requestAnimationFrame(f);
   });
+}
+$("send").onclick = () => {
+  if (raf) { stop(); trip(); return; }
+  if (!selected()) return;
+  if (cv.getBoundingClientRect().top > innerHeight * .6) cv.scrollIntoView({block: "center", behavior: still ? "auto" : "smooth"});
+  if (detour || at >= 1) { at = 0; detour = null; render(); }
+  play();
+};
+
+// Fail the hop in progress and continue the way the engine does: re-route from where the
+// money is or, if only the failed partner could move it, refund to the bank and go again.
+$("brk").onclick = () => {
+  const r = selected(); if (!r || detour || at <= 0 || at >= 1) return;
+  stop();
+  const upu = META.usd_per_unit, home = META.countries[S.from].ccy, local = S.usd / upu[home], bank = "BANK1:" + S.from;
+  const n = r.hops.length, i = Math.min(n - 1, Math.floor(at * n)), h = r.hops[i], who = partner(h) || short(h[2]);
+  const bad = h.slice(); bad[7] = 0; bad.bad = at * n - i;
+  const hops = [...r.hops.slice(0, i), bad], plan = r.alts?.[r.alt?.[i]];
+  let amt = i ? r.hops[i - 1][9] : local, cin = i ? r.hops[i - 1][10] : home, moved = h[0] !== bank, rest = [], off = false;
+  if (plan) {
+    off = plan[1].some(x => S.off.includes(partner(x)));
+    const x = off ? null : reprice({hops: plan[1], ccy: r.ccy}, plan[0] == null ? amt : local, S.usd, plan[0] == null ? cin : home);
+    if (x) { rest = x.hops; if (plan[0] == null) moved = false; amt = x.recv; }
+  }
+  const ok = rest.length > 0;
+  if (moved) hops.push([h[0], bank, "Refund", h[3], h[6], h[6], ok ? plan[0] : h[6] + 60, 0, null, local, home]);
+  hops.push(...rest);
+  detour = {...r, hops, ok, recv: ok ? amt : local, ccy: ok ? r.ccy : home, rails: rest.map(x => x[2])};
+  const cost = ok ? S.usd - amt * upu[r.ccy] : 0, how = moved ? "We pulled your money back to your bank, then sent it" : h[0] === bank ? "Your money had not left your bank, so we sent it" : "We sent your money on from where it was";
+  countTo(detour.recv, detour.ccy);
+  $("why").textContent = ok ? `${who} failed. ${how} by ${rname(detour)}. It costs ${usd(cost)} and is planned to land after ${dur(hops.at(-1)[6])}.`
+    : `${who} failed. ${off ? "The next best route uses a partner you switched off" : "No other route can take this transfer"}, so your money is back in your bank in full.`;
+  at = i / hops.length; play();
 };
 $("scrub").oninput = e => { stop(); goTo(e.target.value / 1000); };
-$("stops").onclick = e => { const b = e.target.closest("button"); if (b) { stop(); goTo((+b.dataset.k + .5) / selected().hops.length); } };
+$("stops").onclick = e => { const b = e.target.closest("button"); if (b) { stop(); goTo((+b.dataset.k + .5) / active().hops.length); } };
 
 // ---- race: positions are in deadline-slider steps, so dots line up with the handle ----
 const sample = r => { const c = r.cdf, u = Math.random(); if (u > c[16]) return 99; const i = c.findIndex(v => v >= u); return i ? i - 1 + (u - c[i - 1]) / (c[i] - c[i - 1]) : u / c[0] * .4 - .4; };
@@ -397,8 +439,8 @@ $("race1").onclick = () => {
   requestAnimationFrame(function f(t) { if (id !== racing) return; const x = Math.max(0, t - t0) / 3200 * 16.6; if (x > 16.6) return end(); dots({t: x > 16 ? 99 : x, to}); requestAnimationFrame(f); });
 };
 $("race100").onclick = () => { racing++; $("race1").disabled = false; for (const r of scen.routes) for (let i = 0; i < 100; i++) add(r, sample(r)); dots(); score(); };
-$("lanes").onclick = e => { const b = e.target.closest("button"); if (!b) return; stop(); at = 0; const i = +b.dataset.i; S.sel = i; look(); render(); score(); $("lanes").querySelector(`button[data-i="${i}"]`)?.focus({preventScroll: true}); };
-$("dl").oninput = $("due").onchange = e => { stop(); at = 0; S.dl = +e.target.value; S.sel = null; render(); score(); };
+$("lanes").onclick = e => { const b = e.target.closest("button"); if (!b) return; stop(); at = 0; detour = null; const i = +b.dataset.i; S.sel = i; look(); render(); score(); $("lanes").querySelector(`button[data-i="${i}"]`)?.focus({preventScroll: true}); };
+$("dl").oninput = $("due").onchange = e => { stop(); at = 0; detour = null; S.dl = +e.target.value; S.sel = null; render(); score(); };
 $("sw").onclick = e => { const b = e.target.closest("button"); if (!b) return; const p = b.dataset.p; S.off = S.off.includes(p) ? S.off.filter(x => x !== p) : [...S.off, p]; S.sel = null; score(); refresh().then(() => { score(); $("sw").querySelector(`[data-p="${p}"]`).focus({preventScroll: true}); }); };
 const laneRO = new ResizeObserver(() => { if (scen) dots(); }); laneRO.observe($("lanes"));
 
@@ -422,7 +464,7 @@ $("amtIn").onblur = () => controls();
     $("ticks").innerHTML = [[0, "15 min"], [2, "1 h"], [6, "6 h"], [10, "1 day"], [13, "3 days"], [16, "1 week"]].map(([i, t]) => `<span style="left:calc(16px + (100% - 32px)*${i / 16})">${t}</span>`).join("");
     size = Math.min(cv.clientWidth, cv.clientHeight);
     await refresh();
-    $("tip").textContent = "Drag to spin. Tap a dot to send there.";
+    $("tip").textContent = "Drag to spin. Tap a dot to send there. Then send it, and try breaking it.";
   } catch (e) { $("tip").textContent = "Could not load the routes. Reload to try again."; console.error(e); }
 })();
 }

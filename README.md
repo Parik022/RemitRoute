@@ -29,17 +29,25 @@ with the same random seed. Intervals are 95% paired bootstrap
 | cheapest meeting the deadline on advertised SLAs | 74.8% | 3.7% | $13.68 |
 | same, with learned typical (P50) delays | 76.6% | 3.7% | $13.98 |
 | always the fastest route | 84.5% | 4.9% | $18.57 |
+| always the fastest route, with our failover | 87.2% | 0.4% | $18.57 |
 | Monte Carlo, 90% chance constraint (LightGBM + CQR) | 84.5% | 3.9% | $15.85 |
-| **RemitRoute** (+ operator-health bandit + failover) | **85.3%** | **2.6%** | **$15.82** |
+| **RemitRoute** (+ operator-health bandit + failover) | **86.3%** | **0.4%** | **$15.82** |
 | oracle (knows every outcome in advance) | 86.9% | 2.0% | $14.47 |
 
-* RemitRoute is as punctual as always paying for the fastest route (+0.8 points), costs
-  **15% less** ($15.82 vs $18.57) and fails about half as often.
-* Against deadline routing on averages it is **10.5 points more punctual**.
-* It closes a third of the on-time gap between the plain Monte Carlo router and the oracle.
-  Ablations show where that comes from: failover adds +0.7 points (+0.4 to +1.0); the bandit
-  and the live-health features each add +0.2 to +0.3, which is within noise; the conformal
-  step matters for calibrated promises, not for this metric.
+* **Same punctuality class, 15% cheaper.** Always buying the fastest route costs $18.57 on
+  average; RemitRoute costs $15.82. Give the fastest-route baseline the same re-routing and it
+  is 0.9 points more punctual (87.2%), for 17% more money.
+* **Failures drop from 113 to 11 in 2,877 transfers** (3.9% to 0.4%), and that comes from
+  failover, not from route choice: any policy with it fails about 0.4%. The first version only
+  re-routed from where the money was, which left 2.6% failing, because money inside an
+  operator's pool can only leave through that operator. Pulling it back to the sender's bank
+  and retrying fixed most of the rest.
+* A refund is **assumed** to take 1 hour. If it took 24 hours, on-time falls to 85.5% and
+  failures stay near 0.3%.
+* The bandit and the live-health features each move on-time by 0.3 points or less, within
+  noise. The conformal step matters for calibrated promises, not for this metric.
+* It is **11.5 points more punctual** than deadline routing on advertised times. The oracle has
+  no failover, so it is a bound on route choice only.
 * Some 1-hour deadlines are infeasible for every policy (even the oracle reaches only 74%
   at 1 hour), which is why nothing gets to 90% overall.
 
@@ -105,8 +113,21 @@ curl -N localhost:8000/v1/transfers/<id>/events      # hop_started / hop_finishe
 | `POST /v1/transfers` | send on the recommended (or a chosen) route; runs in the simulated world with failover |
 | `GET /v1/transfers/{id}` | where the money is now: finished, in-progress and failed hops |
 | `GET /v1/transfers/{id}/events` | the same as a Server-Sent Events stream |
+| `GET /v1/transfers/{id}/ledger` | its double-entry postings, in integer minor units |
+| `GET /v1/ledger/check` | reconciles every transfer: journals balance, no money stranded |
 | `GET /v1/operators` | the bandit's live failure-rate posterior per operator |
 | `GET /healthz`, `GET /metrics` | liveness, counters, quote latency p50/p99 |
+
+### Money safety
+
+* **Retries cannot double-send.** `POST /v1/transfers` takes an `Idempotency-Key`; 16 concurrent
+  retries of one request create one transfer. A reused key with a different body gets a 409.
+* **Every movement is double-entry**, in integer minor units, in an append-only table. Currency
+  conversion goes through an FX book, and a refund is the exact negation of what it undoes. A
+  property test sends 500 random transfers through broken operators and checks that every
+  journal balances and the money is in exactly one place.
+* **A crash loses nothing.** Transfer, events and postings commit in one SQLite transaction. After
+  `kill -9` a restarted server, with any number of workers, continues from the same hop.
 
 Transfers replay on an accelerated clock (`REMITROUTE_SPEED`, default 3,600 simulated
 seconds per real second). Interactive docs at `/docs`.
@@ -117,19 +138,20 @@ seconds per real second). Interactive docs at `/docs`.
 departure times; `python scripts/build_web_data.py` rebuilds it). Type any amount: the page
 reprices every fee and FX step exactly and drops routes whose limits the amount breaks. `python -m http.server -d web`
 and open http://localhost:8000: spin the globe, follow a transfer hop by hop, race the routes
-against your deadline, and switch partners off to see the pick change.
+against your deadline, and break a partner mid-flight to see
+the engine's re-route, and switch partners off to see the pick change.
 
 ## Run everything
 
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev,api]'
-pytest -q                                          # 186 tests
+pytest -q                                          # 195 tests
 remitroute --from KE --to PH --amount 50000 --all
 remitroute-sim                                     # simulated year -> data/sim (3 min)
 python -m remitroute.ml.train_eta                  # models -> models/ (committed), reports/
 python -m remitroute.ml.explain                    # SHAP report
-python -m remitroute.ml.eval_policies --n 3000     # final evaluation (6 min)
+python -m remitroute.ml.eval_policies --n 3000 --jobs 4   # final evaluation
 remitroute-api                                     # the HTTP service
 python loadtest/bench.py --clients 8               # or: locust -f loadtest/locustfile.py
 ```
@@ -145,6 +167,7 @@ CI (`.github/workflows/ci.yml`) runs the tests, builds the Docker image and smok
 | `src/remitroute/simulator.py` | the simulated world and the logging policy |
 | `src/remitroute/ml/` | features, training, predictor, SHAP, evaluations |
 | `src/remitroute/risk.py`, `bandit.py`, `failover.py` | Monte Carlo routing, operator health, re-routing |
+| `src/remitroute/payments.py` | ledger, idempotency, durable transfers |
 | `src/remitroute/service.py` | FastAPI service |
 | `reports/` | every number quoted above |
 | `docs/design.md`, `docs/writeup.md` | design notes; the case-study write-up |

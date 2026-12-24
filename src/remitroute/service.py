@@ -6,6 +6,8 @@
     POST /v1/transfers              send money on a quoted route (runs in the simulated world)
     GET  /v1/transfers/{id}         where the money is now, hop by hop
     GET  /v1/transfers/{id}/events  the same as a Server-Sent Events stream
+    GET  /v1/transfers/{id}/ledger  its double-entry postings
+    GET  /v1/ledger/check           reconcile every transfer
     GET  /v1/operators              live health posterior per operator (the bandit's view)
     GET  /healthz, /metrics
 
@@ -14,10 +16,15 @@ on an accelerated clock: REMITROUTE_SPEED simulated seconds per real second (def
 3600, so a one-hour hop shows up after one second). Every finished hop feeds the
 operator-health posterior that the next quote uses, so a provider that starts failing
 gets routed around within minutes of simulated time.
+
+Transfers, hop events and ledger postings live in SQLite (REMITROUTE_DB), see payments.py:
+a restarted server picks up every transfer where it was, several workers can share the
+file, and POST /v1/transfers with an Idempotency-Key header is safe to retry.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import threading
@@ -30,15 +37,16 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .bandit import OperatorHealth
-from .failover import HopEvent, execute
+from .failover import REFUND, REFUND_MINUTES, HopEvent, execute
 from .fx import FxHistory
 from .graph import Graph, build_world_graph
+from .payments import IdempotencyConflict, Store
 from .risk import RiskProfile, candidate_routes, pick_chance_constrained, profile_routes
 from .router import Route, find_routes, pick
 from .simulator import HiddenWorld
@@ -47,6 +55,7 @@ from .world import COUNTRIES, Compliance
 ROOT = Path(__file__).resolve().parents[2]
 SPEED = float(os.environ.get("REMITROUTE_SPEED", "3600"))
 MC_SAMPLES = int(os.environ.get("REMITROUTE_MC", "400"))
+DB_PATH = Path(os.environ.get("REMITROUTE_DB", ROOT / "var" / "remitroute.db"))
 FX_LAST = date(2026, 12, 11)  # last day of the vendored FX history
 
 
@@ -88,6 +97,21 @@ class Transfer:
     failovers: int
     events: list[HopEvent] = field(default_factory=list)
 
+    @property
+    def reroutes(self) -> set[int]:
+        """Indexes of the first hop of each re-route."""
+        return {b.hop for a, b in zip(self.events, self.events[1:]) if b.attempt > a.attempt}
+
+    def record(self) -> dict:
+        d = {k: v for k, v in self.__dict__.items() if k != "events"}
+        return d | dict(depart=self.depart.isoformat(), end=self.end.isoformat())
+
+    @classmethod
+    def from_record(cls, d: dict, events: list[dict]) -> "Transfer":
+        evs = [HopEvent(**(e | {k: datetime.fromisoformat(e[k]) for k in ("ready", "start", "end")})) for e in events]
+        return cls(**(d | dict(depart=datetime.fromisoformat(d["depart"]), end=datetime.fromisoformat(d["end"]))),
+                   events=evs)
+
     def visible_at(self, ev_time: datetime) -> float:
         return self.created_wall + (ev_time - self.depart).total_seconds() / SPEED
 
@@ -107,16 +131,23 @@ class Transfer:
         status = ("delivered" if self.delivered else "failed") if done else "in_flight"
         return dict(id=self.id, status=status, depart=self.depart.isoformat(),
                     sim_now=min(self.end, self.depart + timedelta(seconds=(now_wall - self.created_wall) * SPEED)).isoformat(),
-                    route=self.route, hops=hops, failovers_so_far=sum(1 for h in hops if h["state"] == "failed"),
+                    route=self.route, hops=hops, failovers_so_far=sum(1 for h in hops if h["attempt"] > 0 and h["rail"] != REFUND and h["hop"] in self.reroutes),
                     result=(dict(delivered=self.delivered, end=self.end.isoformat(), received=round(self.received, 2),
-                                 currency=self.recv_ccy, failovers=self.failovers) if done else None))
+                                 currency=self.recv_ccy, failovers=self.failovers,
+                                 refunded=not self.delivered) if done else None))
+
+
+def _event_raw(ev: HopEvent) -> dict:
+    """Lossless form for storage."""
+    return asdict(ev) | {k: getattr(ev, k).isoformat() for k in ("ready", "start", "end")}
 
 
 def _event_json(ev: HopEvent) -> dict:
     d = asdict(ev)
     for k in ("ready", "start", "end"):
         d[k] = d[k].isoformat()
-    d["amount_in"], d["amount_out"] = round(d["amount_in"], 2), round(d["amount_out"], 2)
+    for k in ("amount_in", "amount_out", "fee"):
+        d[k] = round(d[k], 2)
     return d
 
 
@@ -124,7 +155,7 @@ class Engine:
     """Everything the API needs, loaded once."""
 
     def __init__(self, model_dir: Path = ROOT / "models", log_path: Path = ROOT / "data" / "sim" / "hops.parquet",
-                 world_seed: int = 7):
+                 world_seed: int = 7, db_path: Path | None = None):
         self.base = build_world_graph()
         self.fx = FxHistory()
         self.health = OperatorHealth()
@@ -137,10 +168,20 @@ class Engine:
             self.pred = ReplayPredictor(model_dir, health=HealthTracker(hops), log_end=log_end)
         self.world_seed = world_seed
         self._worlds: dict[int, HiddenWorld] = {}
-        self.transfers: dict[str, Transfer] = {}
+        self.store = Store(db_path or DB_PATH)
+        self._seen = 0  # last hop event already fed to the health posterior
         self.lock = threading.Lock()
-        self.metrics = dict(quotes=0, transfers=0, delivered=0, failed=0, failovers=0)
+        self.world_lock = threading.Lock()
+        self.metrics = dict(quotes=0)
         self.quote_ms: list[float] = []
+
+    def sync_health(self) -> None:
+        """Learn from hops finished by any worker (or before a restart)."""
+        with self.lock:
+            for seq, op, finished, success in self.store.outcomes_after(self._seen):
+                if op != "own-account":
+                    self.health.observe(op, datetime.fromisoformat(finished), not success)
+                self._seen = seq
 
     def graph_on(self, day: date) -> Graph:
         return self.base.with_rates(self.fx.rates_on(min(day, FX_LAST)))
@@ -170,6 +211,7 @@ class Engine:
         profiles: list[RiskProfile] | None = None
         rec = None
         if routes and self.pred is not None:
+            self.sync_health()
             with self.lock:
                 sampler = self.health.sampler(depart)
             profiles = profile_routes(g, routes, depart, self.pred, deadline, n=MC_SAMPLES, seed=0,
@@ -226,7 +268,13 @@ class Engine:
         reasons = explain_hops(self.pred, X)
         return [dict(rail=e.kind, reasons=rs) for (e, *_), rs in zip(hops, reasons)]
 
-    def send(self, t: TransferRequest) -> Transfer:
+    def send(self, t: TransferRequest, idem_key: str | None = None) -> tuple[Transfer, bool]:
+        """Create a transfer, or return the one this Idempotency-Key already created."""
+        body = t.model_dump(mode="json")
+        digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+        hit = self.store.find_key(idem_key, digest)
+        if hit:
+            return self.transfer(hit), False
         quote, routes, g, rules, depart = self.quote(t.model_copy(update=dict(explain=False)))
         if not routes:
             raise HTTPException(422, "no feasible route for this transfer (limits or compliance)")
@@ -234,20 +282,29 @@ class Engine:
         if not 0 <= idx < len(routes):
             raise HTTPException(422, f"route must be between 0 and {len(routes) - 1}")
         r = routes[idx]
-        x = execute(g, self.world_for(depart), r, depart, r.send_usd, seed=int(uuid.uuid4().int % 2**31),
-                    origin=t.origin, destination=t.destination, rules=rules,
-                    max_failovers=2 if t.failover else 0)
-        tr = Transfer(uuid.uuid4().hex[:12], t.model_dump(mode="json"), quote["routes"][idx] | {"index": idx},
-                      depart, time.time(), x.delivered, x.end, x.received, x.recv_ccy, x.failovers, x.events)
-        with self.lock:
-            self.transfers[tr.id] = tr
-            for ev in x.events:
-                if ev.operator != "own-account":
-                    self.health.observe(ev.operator, ev.end, not ev.success)
-            self.metrics["transfers"] += 1
-            self.metrics["delivered" if x.delivered else "failed"] += 1
-            self.metrics["failovers"] += x.failovers
-        return tr
+        with self.world_lock:  # the simulated world carries one random generator
+            x = execute(g, self.world_for(depart), r, depart, r.send_usd, seed=int(uuid.uuid4().int % 2**31),
+                        origin=t.origin, destination=t.destination, rules=rules,
+                        max_failovers=2 if t.failover else 0)
+        end = x.end
+        if not x.delivered:  # nothing left to try: whoever holds the money returns it to the sender's bank
+            last, bank = x.events[-1], (x.events[0].dst if x.events[0].rail == "debit" else x.events[0].src)
+            if last.src not in (bank, x.events[0].src):
+                paid = next(e.amount_in for e in x.events if e.src == bank)
+                end = x.end + timedelta(minutes=REFUND_MINUTES)
+                x.events.append(HopEvent(len(x.events), f"{last.src}->{bank}[{REFUND}]", REFUND, last.provider,
+                                         "own-account", last.src, bank, x.end, x.end, end, True, last.amount_in,
+                                         paid, last.ccy_in, g.nodes[bank].currency, last.attempt))
+        tr = Transfer(uuid.uuid4().hex[:12], body, quote["routes"][idx] | {"index": idx},
+                      depart, time.time(), x.delivered, end, x.received, x.recv_ccy, x.failovers, x.events)
+        # computing the transfer has no side effects, so losing the race on a key just discards this copy
+        tid, created = self.store.create(tr.id, tr.record(), tr.events, _event_raw, tr.delivered, tr.failovers,
+                                         digest, idem_key)
+        return (tr, True) if created else (self.transfer(tid), False)
+
+    def transfer(self, tid: str) -> Transfer | None:
+        found = self.store.load(tid)
+        return None if found is None else Transfer.from_record(*found)
 
 
 app = FastAPI(title="RemitRoute", version="1.0.0",
@@ -283,13 +340,21 @@ def create_quote(q: QuoteRequest):
 
 
 @app.post("/v1/transfers", status_code=201)
-def create_transfer(t: TransferRequest):
-    return engine().send(t).view()
+def create_transfer(t: TransferRequest, response: Response,
+                    idempotency_key: str | None = Header(None, min_length=1, max_length=255)):
+    try:
+        tr, created = engine().send(t, idempotency_key)
+    except IdempotencyConflict:
+        raise HTTPException(409, "this Idempotency-Key was already used with a different request") from None
+    if not created:
+        response.status_code = 200
+        response.headers["Idempotent-Replayed"] = "true"
+    return tr.view()
 
 
 @app.get("/v1/transfers/{tid}")
 def get_transfer(tid: str):
-    tr = engine().transfers.get(tid)
+    tr = engine().transfer(tid)
     if tr is None:
         raise HTTPException(404, "unknown transfer")
     return tr.view()
@@ -297,7 +362,7 @@ def get_transfer(tid: str):
 
 @app.get("/v1/transfers/{tid}/events")
 async def transfer_events(tid: str):
-    tr = engine().transfers.get(tid)
+    tr = engine().transfer(tid)
     if tr is None:
         raise HTTPException(404, "unknown transfer")
 
@@ -318,9 +383,24 @@ async def transfer_events(tid: str):
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
+@app.get("/v1/transfers/{tid}/ledger")
+def transfer_ledger(tid: str):
+    """Double-entry postings in minor units. Entries with a later `effective` time have not happened yet."""
+    e = engine()
+    if e.transfer(tid) is None:
+        raise HTTPException(404, "unknown transfer")
+    return e.store.ledger(tid)
+
+
+@app.get("/v1/ledger/check")
+def ledger_check():
+    return engine().store.check()
+
+
 @app.get("/v1/operators")
 def operators(at: datetime | None = None):
     e = engine()
+    e.sync_health()
     now = (at or datetime.now(timezone.utc))
     with e.lock:
         ops = sorted(e.health._extra)
@@ -337,7 +417,7 @@ def metrics():
     e = engine()
     with e.lock:
         ms = np.array(e.quote_ms) if e.quote_ms else np.array([np.nan])
-        return e.metrics | dict(quote_ms_p50=float(np.nanpercentile(ms, 50)),
+        return e.metrics | e.store.counts() | dict(quote_ms_p50=float(np.nanpercentile(ms, 50)),
                                 quote_ms_p99=float(np.nanpercentile(ms, 99)))
 
 

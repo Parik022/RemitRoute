@@ -14,10 +14,10 @@ paths per candidate route.
 | 1 | 4 | 12.9 | 311 ms | 359 ms | 372 ms | 0 |
 
 The work is CPU-bound (Monte Carlo through business-hour schedules is a Python loop), so
-throughput scales with processes, not threads. Transfers and the operator-health window
-live in process memory, so the shipped container runs one worker; scaling out means
-moving that state to Redis (transfer events as a stream, health counts as sliding
-windows), which is the next step for a real deployment. The bare Pareto search alone is
+throughput scales with processes, not threads. Transfers and operator events have since moved
+to SQLite, shared by all workers on one machine; re-measured against the in-memory version on
+the same container, quotes were no slower (184 vs 217 ms p50 at 8 clients).
+The bare Pareto search alone is
 1.7 ms p50 (see README).
 
 Reproduce:
